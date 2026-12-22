@@ -29,6 +29,7 @@ export const MSG = {
   MATCH_START: 'match_start',
   MATCH_END: 'match_end',
   FLAG_STATE: 'flag_state',
+  OBJECTIVE_STATE: 'objective_state',
   MAP_VOTE_START: 'map_vote_start',
   MAP_VOTE_CAST: 'map_vote_cast',
   MAP_VOTE_STATE: 'map_vote_state',

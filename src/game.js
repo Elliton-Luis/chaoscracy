@@ -9,6 +9,7 @@ import { Player } from './player.js';
 import { PracticeBot } from './practice_bot.js';
 import { PracticeChallenges } from './practice_challenges.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
+import { ObjectiveController } from './objective_controller.js';
 import { adjustChaosMovement, modifyChaosDamage } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
@@ -26,7 +27,7 @@ const INFINITE_THROW_INTERVAL = 0.35;
 
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
-  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.PING, MSG.PONG,
+  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.PING, MSG.PONG,
 ]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
@@ -122,6 +123,9 @@ export class Game {
     this._weaponRequestSeq = 0;
     this._roomMode = 'democracy';
     this._matchObjective = 'deathmatch';
+    this.objectiveRound = null;
+    this.objectiveState = null;
+    this._strikeSeq = 0;
     this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
@@ -240,6 +244,10 @@ export class Game {
     this._setupBindings();
     this._positionMenuCamera();
     this._startLoop();
+  }
+
+  get objective() {
+    return this._objectiveController ??= new ObjectiveController(this);
   }
 
   _loadSettings() {
@@ -451,11 +459,13 @@ export class Game {
 
     const SLOT_ORDER = ['primary', 'secondary', 'melee'];
     this.input.onWeaponSlotPressed = (slot) => {
+      if (this.objective.limitsWeapons) return this.objective.selectSlot(slot);
       const cat = SLOT_ORDER[slot - 1];
       if (cat) this._requestWeaponSwitch(cat, this.loadout[cat]);
     };
 
     this.input.onWeaponScroll = (delta) => {
+      if (this.objective.limitsWeapons) return this.objective.toggleWeapon();
       const idx = SLOT_ORDER.indexOf(this.activeLoadoutSlot);
       const nextIdx = (idx + delta + SLOT_ORDER.length) % SLOT_ORDER.length;
       const nextCat = SLOT_ORDER[nextIdx];
@@ -831,6 +841,7 @@ export class Game {
       if (pData.id === this.localPlayer?.id) continue;
       this._addRemotePlayer(pData);
     }
+    this.objective.enrollAll();
     this._refreshScoreboard();
 
     const mapName = this.mapData?.name || mapId;
@@ -918,6 +929,7 @@ export class Game {
     this.ui.setMenuBusy(false, '');
     this.ui.showGame(roomCode, chosenWeapon, this._roomMode, this._isTestMode, this._matchObjective);
     this._resetFlagRound();
+    this.objective.start();
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot, this.equippedUtilities);
     this._updateWeaponSwitchHud();
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
@@ -1211,6 +1223,7 @@ export class Game {
 
     this._loadMap(mapId);
     this._resetFlagRound();
+    this.objective.start();
     this._pendingExplosions = [];
     this._flashBlind = 0;
     this._cloakReadyAt = 0;
@@ -1264,6 +1277,7 @@ export class Game {
 
   _canSwitchLocalWeapon(changeLoadout = true, allowWhenDead = false) {
     return this.inMatch && this.localPlayer && (allowWhenDead || this.localPlayer.alive) && !this._ruleVoteOpen &&
+      !(changeLoadout && this.objective.limitsWeapons) &&
       !this._chaosEffects.forcedWeapon && !this._pendingWeaponChoice &&
       (this._isTestMode || !changeLoadout || this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt);
   }
@@ -1288,10 +1302,11 @@ export class Game {
   }
 
   _requestWeaponSwitch(category, weaponId) {
-    if (!this._canSwitchLocalWeapon(this.loadout[category] !== weaponId) || !WEAPON_CATEGORIES[category]?.includes(weaponId) ||
+    const changesLoadout = !this.objective.limitsWeapons && this.loadout[category] !== weaponId;
+    if (!this._canSwitchLocalWeapon(changesLoadout) || !WEAPON_CATEGORIES[category]?.includes(weaponId) ||
       !this._allowsChaosWeapon(weaponId) || this.weapon.config.id === weaponId) return;
     const requestId = ++this._weaponRequestSeq;
-    this._pendingWeaponChoice = { requestId, deadline: performance.now() + 2500 };
+    this._pendingWeaponChoice = { requestId, weaponId, deadline: performance.now() + 2500 };
     if (this.isHost) this._hostSwitchWeapon(this.localPlayer.id, weaponId, requestId);
     else this.net.broadcastEvent({ type: MSG.WEAPON_CHANGE, weaponId, requestId });
   }
@@ -1302,7 +1317,9 @@ export class Game {
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
     const mergedLoadout = { ...player.loadout };
     let changeLoadout = false;
-    if (nextLoadout && typeof nextLoadout === 'object') {
+    // No Gun Game a troca é só entre a arma atual e a faca: o loadout não muda.
+    const gunGame = this.objective.limitsWeapons;
+    if (!gunGame && nextLoadout && typeof nextLoadout === 'object') {
       for (const cat of ['primary', 'secondary', 'melee']) {
         const pick = nextLoadout[cat];
         if (pick && WEAPON_CATEGORIES[cat]?.includes(pick) && this._allowsChaosWeapon(pick) && mergedLoadout[cat] !== pick) {
@@ -1310,13 +1327,13 @@ export class Game {
           changeLoadout = true;
         }
       }
-    } else if (category && mergedLoadout[category] !== weaponId) {
+    } else if (!gunGame && category && mergedLoadout[category] !== weaponId) {
       mergedLoadout[category] = weaponId;
       changeLoadout = true;
     }
 
     const canAct = changeLoadout ? true : player.alive;
-    const allowed = canAct && category && !this._chaosEffects.forcedWeapon && this._allowsChaosWeapon(weaponId) &&
+    const allowed = canAct && category && !this._chaosEffects.forcedWeapon && this._allowsChaosWeapon(weaponId, playerId) &&
       (changeLoadout || weaponId !== player.weaponId) &&
       (this._isTestMode || !changeLoadout || this._gameTimeMs >= player.weaponSwitchReadyAt);
     if (allowed && changeLoadout && !this._isTestMode) {
@@ -1324,7 +1341,7 @@ export class Game {
     }
     const event = {
       type: MSG.WEAPON_CHANGE, playerId, weaponId: allowed ? weaponId : player.weaponId,
-      category: allowed ? category : null,
+      category: allowed && !gunGame ? category : null,
       loadout: allowed && changeLoadout ? mergedLoadout : null,
       requestId,
       cooldownMs: Math.max(0, player.weaponSwitchReadyAt - this._gameTimeMs),
@@ -1337,7 +1354,7 @@ export class Game {
   _applyWeaponSwitch({ playerId, weaponId, cooldownMs, category, loadout, requestId }) {
     const player = this.players.get(playerId);
     if (player === this.localPlayer && this._pendingWeaponChoice?.requestId === requestId) this._pendingWeaponChoice = null;
-    if (!player || !WEAPONS[weaponId] || !this._allowsChaosWeapon(weaponId)) return;
+    if (!player || !WEAPONS[weaponId] || !this._allowsChaosWeapon(weaponId, playerId)) return;
     if (loadout && typeof loadout === 'object') {
       for (const cat of ['primary', 'secondary', 'melee']) {
         if (loadout[cat] && WEAPON_CATEGORIES[cat]?.includes(loadout[cat])) {
@@ -1367,7 +1384,9 @@ export class Game {
   _updateWeaponSwitchHud() {
     if (this._pendingWeaponChoice && performance.now() >= this._pendingWeaponChoice.deadline) this._pendingWeaponChoice = null;
     const remaining = Math.max(0, (this.localPlayer?.weaponSwitchReadyAt ?? 0) - this._gameTimeMs);
-    this.ui.updateWeaponSwitch(remaining, Boolean(this._chaosEffects.forcedWeapon));
+    const gunGame = this.objective.limitsWeapons;
+    this.ui.updateWeaponSwitch(remaining, gunGame || Boolean(this._chaosEffects.forcedWeapon),
+      gunGame ? 'Gun Game: [1] Arma atual · [3] Faca' : undefined);
   }
 
   _hostEndMatch() {
@@ -1381,11 +1400,13 @@ export class Game {
         deaths: p.deaths || 0,
         damageDealt: Math.round(p.damageDealt || 0),
         flagPoints: this.flagRound?.scores.get(p.id) ?? 0,
+        objectiveScore: this.objectiveRound?.score(p.id) ?? 0,
       }));
     const rankings = rankMatchPlayers(entries, this._matchObjective);
 
-    const msg = { type: MSG.MATCH_END, rankings };
-    this._applyMatchEnd(rankings);
+    const winnerId = this.objectiveRound?.snapshot().winnerId ?? null;
+    const msg = { type: MSG.MATCH_END, rankings, winnerId };
+    this._applyMatchEnd(rankings, winnerId);
     this.net.broadcastEvent(msg);
   }
 
@@ -1413,7 +1434,7 @@ export class Game {
     if (this.flagRound?.drop(player, this._gameTimeMs, (p) => this.world.getGroundBelow(p))) this._publishFlag();
   }
 
-  _applyMatchEnd(rankings) {
+  _applyMatchEnd(rankings, winnerId = null) {
     this._matchEnded = true;
     this._matchRemainingSec = 0;
     this._resetRuleRound();
@@ -1426,7 +1447,7 @@ export class Game {
     this.ui.updateMatchTimer(0, true);
     this.input.setActive(false);
     if (document.pointerLockElement) document.exitPointerLock();
-    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost, this._matchObjective);
+    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost, this._matchObjective, winnerId);
   }
 
   _hostRematchToMapVote() {
@@ -1460,6 +1481,7 @@ export class Game {
         spawnIndex: slot++,
       });
     }
+    this.objective.hideLeaderMarker();
     this._clearPlayers();
     this._hostStartLobbyVote();
   }
@@ -1472,6 +1494,7 @@ export class Game {
     this._isTestMode = false;
     this._matchObjective = 'deathmatch';
     this.flagRound = this.flagState = null;
+    this.objective.stop();
     this._setScoped(false);
     this._arsenalOpen = false;
     this._mapVoteOpen = false;
@@ -1698,7 +1721,7 @@ export class Game {
       if (this.localPlayer && weaponId !== this.weapon.config.id) this._switchLocalWeapon(weaponId);
       if (this.localPlayer) this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     }
-    this.ui.setChaosWeaponRestriction(Boolean(effects.forcedWeapon), Boolean(effects.confiscate));
+    this.ui.setChaosWeaponRestriction(Boolean(effects.forcedWeapon) || this.objective.limitsWeapons, Boolean(effects.confiscate));
     for (const player of this.players.values()) this._applyPlayerChaosEffects(player);
     if (this._localDeathRagdoll?.meshGroup) this._localDeathRagdoll.meshGroup.visible = !effects.invisible;
   }
@@ -1730,8 +1753,9 @@ export class Game {
     return [MATCH.DEFAULT_LOADOUT[category], ...WEAPON_CATEGORIES[category]].find((id) => !this._bannedWeapons.has(id));
   }
 
-  _allowsChaosWeapon(weaponId) {
-    return !this._bannedWeapons.has(weaponId) && (!this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId);
+  _allowsChaosWeapon(weaponId, playerId = this.localPlayer?.id) {
+    return !this._bannedWeapons.has(weaponId) && (!this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId) &&
+      this.objective.allowsWeapon(playerId, weaponId);
   }
 
   _stepRuleVote(now) {
@@ -1843,6 +1867,7 @@ export class Game {
 
     if (this.isHost) {
       this.net.broadcastEvent({ type: MSG.PLAYER_LEFT, id: peerId });
+      this.objective.removePlayer(peerId);
       if (this._ruleRound.open) {
         this._ruleRound.votes.delete(peerId);
         this._hostUpdateRuleVote();
@@ -1916,13 +1941,14 @@ export class Game {
           spawnIndex,
         });
         this.ui.addPlayerPresenceCard(remote.name, true, remote.appearance);
+        this.objective.joinPlayer(peerId);
 
         const playersPayload = [...this.players.values()].map((p) => ({
           id: p.id,
           name: p.name,
           skinId: p.skinId,
           appearance: p.appearance,
-          weaponId: p.isLocal ? this.loadout[this.activeLoadoutSlot] : p.weaponBeforeChaos ?? p.weaponId,
+          weaponId: p.isLocal && !this.objective.limitsWeapons ? this.loadout[this.activeLoadoutSlot] : p.weaponBeforeChaos ?? p.weaponId,
           loadout: { ...p.loadout },
           spawnIndex: p.spawnIndex,
           kills: p.kills,
@@ -1938,6 +1964,7 @@ export class Game {
           type: MSG.WELCOME,
           objective: this._matchObjective,
           flag: this.flagState,
+          objectiveState: this.objectiveState,
           mapId: this.mapData.id,
           yourSpawnIndex: spawnIndex,
           yourSpawn: { x: remote.x, y: remote.y, z: remote.z, yaw: remote.yaw },
@@ -2021,6 +2048,7 @@ export class Game {
             spawnIndex: this.localPlayer.spawnIndex ?? 0,
           };
         }
+        this.objective.hideLeaderMarker();
         this._clearPlayers();
         this._lobbyPhase = 'voting';
         this.ui.hideLobby();
@@ -2044,7 +2072,7 @@ export class Game {
 
       case MSG.MATCH_END: {
         if (this.isHost) return;
-        this._applyMatchEnd(msg.rankings || []);
+        this._applyMatchEnd(msg.rankings || [], msg.winnerId ?? null);
         break;
       }
 
@@ -2054,6 +2082,11 @@ export class Game {
           this._updateFlagDisplay();
           this._refreshScoreboard();
         }
+        break;
+      }
+
+      case MSG.OBJECTIVE_STATE: {
+        this.objective.receive(msg);
         break;
       }
 
@@ -2102,6 +2135,7 @@ export class Game {
         if (msg.companyPose) this.world.company?.receive(msg.companyPose);
         if (this.mapData.flagTower && msg.flag) this.flagState = msg.flag;
         this._updateFlagDisplay();
+        this.objective.receiveWelcome(msg.objectiveState);
         this._refreshScoreboard();
         break;
       }
@@ -2121,6 +2155,7 @@ export class Game {
           p.disposeVisuals();
           this.players.delete(msg.id);
           this.interpolator.clearPlayer(msg.id);
+          this.objective.refreshDisplay();
           this._refreshScoreboard();
         }
         break;
@@ -2273,7 +2308,7 @@ export class Game {
 
   _hostValidateAmmoAndCadence(shooterId, weaponCfg) {
     if (this.players.get(shooterId)?.oddStatus?.startle > this._gameTimeMs) return false;
-    if (!this._allowsChaosWeapon(weaponCfg.id)) return false;
+    if (!this._allowsChaosWeapon(weaponCfg.id, shooterId)) return false;
     const now = this._gameTimeMs;
     const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
     const baseInterval = (60 / weaponCfg.rpm) * 750;
@@ -2325,7 +2360,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
-    if (weaponCfg.melee || weaponCfg.isThrowingKnife || weaponCfg.windImpulse || weaponCfg.utilityImpact || !this._allowsChaosWeapon(weaponCfg.id) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
+    if (weaponCfg.melee || weaponCfg.isThrowingKnife || weaponCfg.windImpulse || weaponCfg.utilityImpact || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
 
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
@@ -2370,7 +2405,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
-    if (!(weaponCfg.explosive || weaponCfg.isThrowingKnife) || !this._allowsChaosWeapon(weaponCfg.id) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
+    if (!(weaponCfg.explosive || weaponCfg.isThrowingKnife) || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
     }
@@ -3025,8 +3060,9 @@ export class Game {
     }
   }
 
-  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null) {
-    if (!this.isHost || damage <= 0) return;
+  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null, strikeId = undefined) {
+    // Gun Game vencido: nem as outras vítimas do mesmo golpe recebem dano.
+    if (!this.isHost || damage <= 0 || this.objectiveRound?.winnerId) return;
     if (!allowSelf && attackerId === victimId) return;
     const victim = this.players.get(victimId);
     const attacker = this.players.get(attackerId);
@@ -3138,7 +3174,7 @@ export class Game {
         });
       }
       this._hostKillPlayer(victim, attacker, { isHead, weaponId: resolvedWeaponId, weaponName: resolvedWeaponName,
-        cause: crystalHit ? 'crystal_boss' : undefined });
+        cause: crystalHit ? 'crystal_boss' : undefined }, { weaponId, strikeId });
     }
     if (this._chaosEffects.bloodDebt && attacker?.alive && attacker !== victim && actualDamage > 0) {
       this._hostProcessHit(attackerId, attackerId, actualDamage * 0.25, false, true, null, 'Boleto de Sangue');
@@ -3159,7 +3195,7 @@ export class Game {
     this._hostKillPlayer(player, null, { cause: 'void' });
   }
 
-  _hostKillPlayer(victim, attacker, details) {
+  _hostKillPlayer(victim, attacker, details, killSource = {}) {
     this._dropFlag(victim);
     if (attacker && attacker !== victim) {
       attacker.kills += 1;
@@ -3179,6 +3215,7 @@ export class Game {
     };
     this._applyDeathEvent(deathEvent);
     this.net.broadcastEvent(deathEvent);
+    this.objective.recordKill({ attackerId: deathEvent.attackerId, victimId: victim.id, ...killSource });
   }
 
   _applyHealthUpdate({ playerId, health }) {
@@ -3410,10 +3447,11 @@ export class Game {
       this.ui.setDeathState(false);
       this.audio.playRespawn();
     }
+    this.objective.equip(player);
   }
 
   _refreshScoreboard() {
-    this.ui.updateScoreboard(this.players.values(), this.localPlayer?.id, this.flagState?.scores);
+    this.ui.updateScoreboard(this.players.values(), this.localPlayer?.id, this.flagState?.scores, this.objectiveState);
   }
 
   // ---- Loop Principal (Render na taxa do monitor, Simulação a 60 Hz, Rede a 30 Hz) ----
@@ -3494,6 +3532,7 @@ export class Game {
           this._updateRemotePlayers(now, frameDt);
           if (this.flagState) this._updateFlagDisplay();
           this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
+          this.objective.updateLeaderMarker();
           this.world.playerShadows.update(this.players, this.world.findGroundBelow);
           this._updateFirstPersonWeaponSprite(frameDt);
           this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId), this.camera.quaternion);
@@ -4040,7 +4079,7 @@ export class Game {
   // ---- Granada (G), Flashbang (F), Bomba de Recursão (Q) e Molotov (C) ----
 
   _throwGrenade(grenadeId) {
-    if (this._chaosEffects.forcedWeapon || this._chaosEffects.confiscate) return;
+    if (this._chaosEffects.forcedWeapon || this._chaosEffects.confiscate || this.objective.limitsWeapons) return;
     const cfg = GRENADES[grenadeId];
     const local = this.localPlayer;
     if (!cfg || !local?.alive) return;
@@ -4101,7 +4140,8 @@ export class Game {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
     if (!cfg || (this._chaosEffects.confiscate && cfg.id !== 'mgl')) return;
-    if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher') ||
+    if (this.isHost && this.objective.limitsWeapons && cfg.id !== 'mgl') return;
+    if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher', shooterId) ||
       (this.isHost && this.players.get(shooterId)?.weaponId !== 'grenade_launcher'))) return;
     if (cfg.id !== 'mgl') {
       const shooter = this.players.get(shooterId);
@@ -4943,7 +4983,7 @@ export class Game {
     if (!attacker || !attacker.alive) return;
 
     const cfg = WEAPONS[msg.weaponId];
-    if (!cfg?.melee || !this._allowsChaosWeapon(cfg.id) || (this.isHost && attacker.weaponId !== cfg.id)) return;
+    if (!cfg?.melee || !this._allowsChaosWeapon(cfg.id, attackerId) || (this.isHost && attacker.weaponId !== cfg.id)) return;
 
     attacker.spawnProtectionTimer = 0;
     attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
@@ -4975,6 +5015,7 @@ export class Game {
     if (!attacker || !attacker.alive || attacker.oddStatus.startle > this._gameTimeMs) return;
     const skill = cfg.skill;
     if (isSkill && !skill) return;
+    const strikeId = ++this._strikeSeq;
     if (isSkill && (cfg.id === 'guard_blade' || skill.type === 'spring_launch')) {
       if ((attacker.abilityReadyAt.get(cfg.id) ?? 0) > this._gameTimeMs) return;
       attacker.abilityReadyAt.set(cfg.id, this._gameTimeMs + skill.cooldown * 1000);
@@ -4994,7 +5035,7 @@ export class Game {
         best = distance;
         target = candidate;
       }
-      if (target && this._hostProcessHit(attackerId, target.id, skill.damage, false, false, cfg.id) && target.alive) {
+      if (target && this._hostProcessHit(attackerId, target.id, skill.damage, false, false, cfg.id, null, strikeId) && target.alive) {
         const dx = target.x - attacker.x;
         const dz = target.z - attacker.z;
         const hDist = Math.hypot(dx, dz) || 1;
@@ -5068,7 +5109,7 @@ export class Game {
       }
 
       const healthBefore = victim.health;
-      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id);
+      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id, null, strikeId);
       if (isSkill && skill.hitEffect && victim.alive && !(victim.spawnProtectionTimer > 0) &&
           (dmg === 0 || victim.health < healthBefore)) {
         if (skill.hitEffect === 'slice') {

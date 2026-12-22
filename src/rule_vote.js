@@ -2,7 +2,7 @@ import { WEAPON_CATEGORIES } from './config.js';
 import { EXTRA_CHAOS_RULES } from './extra_chaos.js';
 
 // Regras de caos e votação autoritativa. O relógio é passado pelo jogo.
-export const RULE_VOTE_DURATION_MS = 35_000;
+export const RULE_VOTE_DURATION_MS = 15_000;
 export const RULE_VOTE_INTERVAL_MS = 180_000;
 export const PLAYER_RULE_REQUEST_COOLDOWN_MS = 180_000; // 3 minutos individualmente por jogador para pedir nova regra
 export const ACCUMULATE_RULE = 'accumulate';
@@ -204,6 +204,7 @@ export class RuleVoteRound {
   constructor(random = Math.random) {
     this.random = random;
     this.id = 0;
+    this.excludedRules = new Set();
     this.reset();
   }
 
@@ -234,7 +235,7 @@ export class RuleVoteRound {
       options.push(ACCUMULATE_RULE);
     }
     if ((this.activeRules.length || this.accumulating) && this.random() < 0.45) options.push(REMOVE_RULE);
-    if (this.banCandidates().length && this.random() < 0.35) options.push(BAN_WEAPON);
+    if (!this.excludedRules.has(BAN_WEAPON) && this.banCandidates().length && this.random() < 0.35) options.push(BAN_WEAPON);
     if (this.random() < 0.35) options.push(CHOOSE_RULE);
     const repeat = this.accumulating && active.find((id) => canStack(id, this.activeRules));
     if (repeat) options.push(repeat);
@@ -256,7 +257,7 @@ export class RuleVoteRound {
   effectCandidates() {
     return Object.keys(CHAOS_RULES).filter((id) => {
       const rule = CHAOS_RULES[id];
-      return rule.effects && !this.bannedWeapons.includes(rule.effects.forcedWeapon);
+      return rule.effects && !this.excludedRules.has(id) && !this.bannedWeapons.includes(rule.effects.forcedWeapon);
     });
   }
 

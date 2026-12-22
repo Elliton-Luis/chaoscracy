@@ -1,14 +1,6 @@
 export const FLAG_RETURN_MS = 10_000;
 
-export function normalizeMatchObjective(roomMode, objective) {
-  return roomMode !== 'normal' && objective === 'ctf' ? 'ctf' : 'deathmatch';
-}
-
-export function rankMatchPlayers(entries, objective) {
-  return [...entries].sort((a, b) =>
-    (objective === 'ctf' ? (b.flagPoints ?? 0) - (a.flagPoints ?? 0) : 0) ||
-    b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
-}
+export { normalizeMatchObjective, rankMatchPlayers } from './match_objectives.js';
 
 export function addFlagTower(map) {
   const half = map.size / 2;

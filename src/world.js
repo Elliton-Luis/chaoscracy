@@ -4,6 +4,7 @@
 // - Zero alocações de memória durante o loop de jogo.
 
 import * as THREE from 'three';
+import { LeaderMarker } from './leader_marker.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
@@ -905,6 +906,12 @@ export class World {
       marker.visible = true;
     }
     for (; index < (this.confettiMarkers?.length ?? 0); index++) this.confettiMarkers[index].visible = false;
+  }
+
+  updateLeaderMarker(leader, now) {
+    if (!leader && !this.leaderMarker) return;
+    this.leaderMarker ??= new LeaderMarker(this.group);
+    this.leaderMarker.update(leader, now);
   }
 
   addBulletHole(point, normal, lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {

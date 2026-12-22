@@ -26,7 +26,7 @@ npm run build
 - **G**: Granada de fragmentação
 - **C**: Molotov
 - **M**: Alterar o arsenal (uma alteração a cada 30 segundos)
-- **1–3 / roda do mouse**: Alternar entre as armas equipadas
+- **1–3 / roda do mouse**: Alternar entre as armas equipadas (no Gun Game: 1 e 2 pegam a arma atual, 3 pega a faca)
 - **T**: Chamar votação de regras · **1–4**: Votar durante a pausa
 - **Tab**: Placar
 - **M**: Ligar/desligar música
@@ -41,17 +41,22 @@ Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Dem
 
 Em **Democracia** e **Caos**, o host pode escolher **Mata-mata** ou **CTF — Rei da Torre**. No CTF, pegue a bandeira no topo da torre e ganhe um ponto por segundo de posse. O portador é revelado periodicamente; na morte, a bandeira cai. Se ficar dez segundos sem dono, ela volta ao topo. Pontos de bandeira decidem a partida, e eliminações são o primeiro desempate.
 
+As três salas, inclusive **FPS**, têm também o **Gun Game** e a **Caça ao Líder**.
+
+- **Gun Game:** cada eliminação com a arma atual avança uma das 15 armas: Minigun, Bazuca, Railgun, Sniper, AK-47, M4A1, Escopeta, Besta, Lança-Chamas, Metralhadora, Lança-Granadas, Desert Eagle, Uzi, Pistola 9mm e Faca. Todos levam a faca o tempo todo. Uma eliminação com a faca avança uma arma e faz a vítima voltar uma. Vence quem elimina com a faca na última arma. Se o tempo acabar antes, vence quem concluiu mais armas. O arsenal, as utilitárias e as regras que impõem, sorteiam ou banem armas ficam desligados.
+- **Caça ao Líder:** uma eliminação vale 1 ponto, e eliminar o líder vale 3. O líder é quem tem sozinho a maior pontuação. Todos os outros veem um marcador dourado sobre ele, mesmo através das paredes.
+
 O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulham e pulam. Os dois percursos de parkour têm curvas, saltos sobre o vazio e checkpoints verdes: se cair, você volta ao último checkpoint. Use **T** para configurar regras e ligar ou desligar a munição infinita sem recarga; use **M** para trocar de arma.
 
 - **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.
 - **Furacão na Arena (Democracia):** o vento puxa jogadores, levanta quem chega perto do centro e desvia granadas, facas arremessadas e outros projéteis. O furacão acaba quando a próxima regra entra, inclusive no modo acumulativo.
 - **Companhia:** sorteia um monstro por ativação — Caçador Imortal, Guardião de Cristal ou Fantasma. Com Acúmulo ativo, os três podem aparecer juntos. Eles ignoram jogadores protegidos pelo respawn. O Caçador persegue por terra; o Guardião marca no chão onde suas torres de cristal vão surgir e pulsar dano.
 
-No início do round (e a cada troca de mapa), a partida congela para uma votação de até 20 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
+No início do round (e a cada troca de mapa), a partida congela para uma votação de até 15 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 
 Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, munição infinita, só faca e só pistola. Em geral, a vencedora substitui a anterior. Se **Acumular todas as regras de agora em diante** vencer, as regras já ativas ficam e as próximas vencedoras se somam a elas até o fim do round. Só faca e só pistola se substituem entre si.
 
-**Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 20 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas e libera granadas de fragmentação, flashes, bombas de recursão e Molotovs, com apenas um intervalo curto entre arremessos.
+**Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 15 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas e libera granadas de fragmentação, flashes, bombas de recursão e Molotovs, com apenas um intervalo curto entre arremessos.
 
 **Buraco de Bolso** arrasta jogadores para o impacto por 3,4 segundos, **Cuspidor de Cola** marca os alvos em verde e reduz a velocidade por 2,5 segundos e **Atalho de Bolso** teleporta o atirador para uma superfície livre perto do impacto. As três são primárias e não causam dano direto.
 

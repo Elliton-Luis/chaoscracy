@@ -5,7 +5,7 @@ import { COSMETICS, DEFAULT_APPEARANCE, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYA
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
-import { rankMatchPlayers } from './flag_mode.js';
+import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -75,7 +75,6 @@ export class UI {
       utilSlot1Name: document.getElementById('util-slot-1-name'),
       utilSlot1Cd: document.getElementById('util-slot-1-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
-      objectiveField: document.getElementById('match-objective-field'),
       objectiveInput: document.getElementById('match-objective'),
       flagHud: document.getElementById('hud-flag-state'),
       flagScoreColumn: document.getElementById('scoreboard-flag-column'),
@@ -587,11 +586,24 @@ export class UI {
     }
   }
 
+  _limitObjectiveOptions() {
+    const fpsRoom = this.getRoomMode() === 'normal';
+    const select = this.el.objectiveInput;
+    const ctfOption = select.querySelector('option[value="ctf"]');
+    ctfOption.hidden = ctfOption.disabled = fpsRoom;
+    if (fpsRoom && select.value === 'ctf') select.value = 'deathmatch';
+  }
+
+  _objectiveSuffix(objective) {
+    if (objective === 'deathmatch') return '';
+    return ` · ${objective === 'ctf' ? 'CTF' : MATCH_OBJECTIVES[objective].label}`;
+  }
+
   _bindSelectors() {
     this.el.playerName?.addEventListener('input', () => this._saveProfile());
     const updateChaosIntervalVisibility = () => {
       this.el.chaosIntervalField.classList.toggle('hidden', this.getRoomMode() !== 'chaos');
-      this.el.objectiveField.classList.toggle('hidden', this.getRoomMode() === 'normal');
+      this._limitObjectiveOptions();
     };
     for (const radio of this.el.menuScreen.querySelectorAll('input[name="room-mode"]')) {
       radio.addEventListener('change', updateChaosIntervalVisibility);
@@ -1063,7 +1075,7 @@ export class UI {
   showGame(roomCode, weaponConfig, mode = 'democracy', testMode = false, objective = 'deathmatch') {
     this.setPracticeChallenges(null);
     this._currentRoomCode = roomCode;
-    this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}${objective === 'ctf' ? ' · CTF' : ''}`;
+    this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
     this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy');
     this.el.btnPauseRulesCatalog.textContent = testMode ? '📜 Configurar Regras (T)' : '📜 Todas as Regras';
@@ -1192,9 +1204,9 @@ export class UI {
     this.renderHubWeapons();
   }
 
-  updateWeaponSwitch(remainingMs, restricted) {
+  updateWeaponSwitch(remainingMs, restricted, restrictedLabel = 'Arma imposta pela votação') {
     const seconds = Math.ceil(remainingMs / 1000);
-    const label = restricted ? 'Arma imposta pela votação' : seconds ? `[M] Arsenal em ${seconds}s` : '[M] Alterar arsenal';
+    const label = restricted ? restrictedLabel : seconds ? `[M] Arsenal em ${seconds}s` : '[M] Alterar arsenal';
     if (this.el.hudLoadoutHint.textContent === label) return;
     this.el.hudLoadoutHint.classList.remove('hidden');
     this.el.hudLoadoutHint.textContent = label;
@@ -1288,7 +1300,7 @@ export class UI {
     this.el.deathOverlay.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.lobbyOverlay?.classList.remove('hidden');
-    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}${objective === 'ctf' ? ' · CTF' : ''}`;
+    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
     if (matchMinutes != null) this.setMatchDurationMinutes(matchMinutes);
     if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.disabled = !isHost;
     if (this.el.btnLobbyStartVote) {
@@ -1716,7 +1728,7 @@ export class UI {
     el.classList.toggle('is-urgent', secs <= 15);
   }
 
-  showMatchEnd(rankings, localId, isHost, objective = 'deathmatch') {
+  showMatchEnd(rankings, localId, isHost, objective = 'deathmatch', winnerId = null) {
     if (!this.el.matchEndOverlay) return;
     this.el.pauseOverlay?.classList.add('hidden');
     this.el.deathOverlay?.classList.add('hidden');
@@ -1733,11 +1745,17 @@ export class UI {
     const top = list[0];
     const second = list[1];
     const ctf = objective === 'ctf';
-    this.el.flagFinalColumn.classList.toggle('hidden', !ctf);
-    const isTie = top && second && (!ctf || top.flagPoints === second.flagPoints) &&
+    const { scoreLabel: column } = MATCH_OBJECTIVES[objective];
+    const scoreKey = ctf ? 'flagPoints' : 'objectiveScore';
+    this.el.flagFinalColumn.classList.toggle('hidden', !column);
+    if (column) this.el.flagFinalColumn.textContent = column;
+    const isTie = top && second && (!column || top[scoreKey] === second[scoreKey]) &&
       top.kills === second.kills && top.deaths === second.deaths && (top.damageDealt || 0) === (second.damageDealt || 0);
-    const scoreLabel = (p) => ctf ? `${p.flagPoints ?? 0} pontos de bandeira · ${p.kills} kills`
-      : `${p.kills} kills · ${Math.round(p.damageDealt || 0)} dano`;
+    const scoreLabel = (p) => {
+      if (ctf) return `${p.flagPoints ?? 0} pontos de bandeira · ${p.kills} kills`;
+      if (column) return `${p.objectiveScore ?? 0} ${column.toLowerCase()} · ${p.kills} kills`;
+      return `${p.kills} kills · ${Math.round(p.damageDealt || 0)} dano`;
+    };
     if (this.el.matchEndWinner) {
       this.el.matchEndWinner.textContent = !top
         ? 'Partida encerrada'
@@ -1762,9 +1780,9 @@ export class UI {
         const tdDeaths = document.createElement('td');
         tdDeaths.textContent = p.deaths;
         tr.append(tdRank, tdName);
-        if (ctf) {
+        if (column) {
           const tdFlag = document.createElement('td');
-          tdFlag.textContent = p.flagPoints ?? 0;
+          tdFlag.textContent = p[scoreKey] ?? 0;
           tr.append(tdFlag);
         }
         tr.append(tdKills, tdDmg, tdDeaths);
@@ -1776,9 +1794,10 @@ export class UI {
       this.el.btnMatchRematch.classList.toggle('hidden', !isHost);
     }
     if (this.el.matchEndStatus) {
+      const reason = winnerId ? 'Gun Game concluído!' : 'Tempo esgotado!';
       this.el.matchEndStatus.textContent = isHost
-        ? 'Tempo esgotado! Clique em Jogar Novamente para votar o próximo mapa.'
-        : 'Tempo esgotado! Aguardando o Host iniciar a próxima partida...';
+        ? `${reason} Clique em Jogar Novamente para votar o próximo mapa.`
+        : `${reason} Aguardando o Host iniciar a próxima partida...`;
     }
   }
 
@@ -2110,15 +2129,25 @@ export class UI {
     if (this.el.flagHud.textContent !== text) this.el.flagHud.textContent = text;
   }
 
-  updateScoreboard(players, localId, flagScores) {
+  updateObjectiveHud(state, players, localId) {
+    this.el.flagHud.classList.toggle('hidden', !state);
+    if (!state) return;
+    const text = describeObjectiveStatus(state, players, localId);
+    if (this.el.flagHud.textContent !== text) this.el.flagHud.textContent = text;
+  }
+
+  updateScoreboard(players, localId, flagScores, objectiveState = null) {
     const list = [...players];
     this.updateOnlinePlayers(list, localId);
     this.updateOnFire(list);
 
-    const scores = new Map(flagScores);
-    this.el.flagScoreColumn.classList.toggle('hidden', !flagScores);
+    const objective = objectiveState?.objective ?? (flagScores ? 'ctf' : 'deathmatch');
+    const column = MATCH_OBJECTIVES[objective].scoreLabel;
+    const scores = new Map(objectiveState?.scores ?? flagScores);
+    this.el.flagScoreColumn.classList.toggle('hidden', !column);
+    if (column) this.el.flagScoreColumn.textContent = column;
     const sorted = rankMatchPlayers(list.map((p) => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths,
-      damageDealt: p.damageDealt || 0, flagPoints: scores.get(p.id) ?? 0 })), flagScores ? 'ctf' : 'deathmatch');
+      damageDealt: p.damageDealt || 0, flagPoints: scores.get(p.id) ?? 0, objectiveScore: scores.get(p.id) ?? 0 })), objective);
     this.el.scoreboardBody.innerHTML = '';
 
     for (const p of sorted) {
@@ -2138,9 +2167,9 @@ export class UI {
       tdDeaths.textContent = p.deaths;
 
       tr.append(tdName);
-      if (flagScores) {
+      if (column) {
         const tdFlag = document.createElement('td');
-        tdFlag.textContent = p.flagPoints;
+        tdFlag.textContent = p.objectiveScore;
         tr.append(tdFlag);
       }
       tr.append(tdKills, tdDamage, tdDeaths);
