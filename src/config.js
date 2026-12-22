@@ -325,9 +325,9 @@ export const WEAPONS = {
     slot: 2,
     name: 'Escopeta',
     shortName: 'DOZE',
-    summary: '8x18 dano · 6',
+    summary: '8x22 dano · 6',
     rpm: 58,
-    damage: 18, // 8 x 18 = 144 HP de perto
+    damage: 22, // 8 x 22 = 176 HP de perto
     headshotMultiplier: 1.25,
     pellets: 8,
     magSize: 6,
@@ -447,7 +447,7 @@ export const WEAPONS = {
     damage: 130, // Hitkill se pegar em cheio
     splashRadius: 5.5,
     explosive: true,
-    projectileSpeed: 28, // m/s
+    projectileSpeed: 42, // m/s
     pellets: 1,
     magSize: 1,
     reloadTime: 2.6,
@@ -574,9 +574,9 @@ export const WEAPONS = {
     slot: 8,
     name: 'Shorty (Doze Curta)',
     shortName: 'SHORTY',
-    summary: '2 tiros · 8x20 perto · Curta',
+    summary: '2 tiros · 8x24 perto · Curta',
     rpm: 80,
-    damage: 20,
+    damage: 24,
     headshotMultiplier: 1.25,
     pellets: 8,
     magSize: 2,
@@ -1105,7 +1105,7 @@ export const WEAPONS = {
     slot: 52,
     name: 'Morteiro Pesado',
     shortName: 'MORTEIRÃO',
-    summary: 'Quica infinito no chão até acertar rival ou parede · Explosão enorme (145 dano) · 1 tiro',
+    summary: 'Quica infinito no chão até acertar rival ou parede · Explode perto do rival · Explosão enorme (145 dano) · 1 tiro',
     soundProfile: 'rocket',
     explosive: true,
     infiniteFloorBounce: true,
@@ -1115,6 +1115,7 @@ export const WEAPONS = {
     projectileGravity: 12.5,
     projectileLifetime: 12.0,
     splashRadius: 9.0,
+    proximityRadius: 4.5,
     damage: 145,
     moveSpeedMult: 0.84,
     rpm: 28,

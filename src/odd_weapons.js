@@ -25,7 +25,7 @@ function melee(id, slot, name, shortName, summary, stats, skill) {
 
 export const ODD_WEAPONS = [
   sidearm('slingshot', 25, 'Estilingue de Gude', 'ESTILINGUE', '30 tiros · Quica infinito por 10s aumentando o dano a cada pulo e com a distância!', 0x79e9fe,
-    { ...orb('pellet', 34, 12, 10, 0.45), infiniteBounce: true, bounceRestitution: 0.96, minFloorBounceVy: 6.5, bounceDamageBonus: 0.28, rpm: 95, damage: 46, magSize: 30, reloadTime: 1.9, reverseDistanceFalloff: true, falloffStart: 5, falloffEnd: 42, minFalloffMult: 0.65, maxLongRangeMult: 2.2, soundProfile: 'crossbow' }),
+    { ...orb('pellet', 34, 12, 10, 0.45), infiniteBounce: true, bounceRestitution: 0.96, minFloorBounceVy: 6.5, bounceDamageBonus: 0.28, rpm: 95, damage: 60, magSize: 30, reloadTime: 1.9, reverseDistanceFalloff: true, falloffStart: 5, falloffEnd: 42, minFalloffMult: 0.65, maxLongRangeMult: 2.2, soundProfile: 'crossbow' }),
   sidearm('espresso_pistol', 28, 'Pistola de Café Expresso', 'EXPRESSO', 'Rápida! Atire aos pés para recuperar até 24 de vida · 2 cargas', 0xfb923c,
     { ...orb('heal', 28, 8, 0.9, 2.8), magSize: 2, rpm: 150, reloadTime: 1.45, healAmount: 24 }),
   sidearm('magnet_pistol', 30, 'Ímã de Geladeira', 'ÍMÃ', 'O impacto atrai granadas e projéteis próximos · Sem dano direto', 0xfa7fa4,
@@ -42,8 +42,8 @@ export const ODD_WEAPONS = [
     { ...orb('flare', 36, 4.5, 1.8, 2.6), damage: 46, fireDuration: 3.5, magSize: 2, rpm: 55, reloadTime: 1.85, soundProfile: 'shotgun' }),
   sidearm('plasma_pistol', 48, 'Pistola de Plasma', 'PLASMA', 'Raio perfurante de 36 de dano que ainda salta para 1 alvo próximo (+18)', 0x38bdf8,
     { penetration: true, penetrationBodyDamage: 20, penetrationHeadDamage: 32, chain: { range: 5.2, damage: [18] }, damage: 36, headshotMultiplier: 1.6, rpm: 86, magSize: 8, reloadTime: 1.8, maxRange: 80, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.14, tracerSpeed: 230, soundProfile: 'railgun' }),
-  sidearm('mortar_pistol', 49, 'Pistola Morteiro', 'MORTEIRO', '5 tiros · Pulo baixo · Explode no contato · Alto dano no 1º ou último toque (96), menor no meio', 0xef4444,
-    { explosive: true, projectileSpeed: 26, projectileGravity: 13.5, projectileLifetime: 3.2, projectileBounces: 2, bounceRestitution: 0.74, bounceVerticalMult: 0.52, middleBounceDamageMult: 0.52, splashRadius: 3.6, damage: 96, magSize: 5, rpm: 62, reloadTime: 2.0, recoilKick: 0.08, cameraKick: 0.036, soundProfile: 'grenade_launcher' }),
+  sidearm('mortar_pistol', 49, 'Pistola Morteiro', 'MORTEIRO', '5 tiros · Pulo baixo · Explode no contato ou perto do rival · Alto dano no 1º ou último toque (96), menor no meio', 0xef4444,
+    { explosive: true, projectileSpeed: 26, projectileGravity: 13.5, projectileLifetime: 3.2, projectileBounces: 2, bounceRestitution: 0.74, bounceVerticalMult: 0.52, middleBounceDamageMult: 0.52, splashRadius: 3.6, proximityRadius: 2.2, damage: 96, magSize: 5, rpm: 62, reloadTime: 2.0, recoilKick: 0.08, cameraKick: 0.036, soundProfile: 'grenade_launcher' }),
   sidearm('flash_pistol', 50, 'Pistola Clarão', 'FLASH', 'Acertou um rival? Deixa ele cego por 3s (só se acertar!) · 14 dano', 0xfef9c3,
     { hitEffect: 'flash', blindDuration: 3.0, damage: 14, headshotMultiplier: 1.4, rpm: 48, magSize: 2, reloadTime: 2.1, maxRange: 70, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.14, tracerSpeed: 240, soundProfile: 'railgun' }),
   sidearm('cloak_device', 51, 'Camuflagem Óptica', 'INVISÍVEL', 'Invisível por 10s (30s cooldown) · Aparece na hora se trocar de arma', 0xa5b4fc,

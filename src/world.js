@@ -9,6 +9,7 @@ import { ZoneMarker } from './zone_marker.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
+import { shouldDetonateNear } from './proximity_fuse.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
@@ -1414,6 +1415,7 @@ export class World {
       infiniteBounce: Boolean(cfg?.infiniteBounce),
       infiniteFloorBounce: Boolean(cfg?.infiniteFloorBounce),
       splashRadius,
+      proximityRadius: cfg?.proximityRadius ?? 0,
       damage,
       age: 0,
       maxAge: cfg?.projectileLifetime ?? 3.5,
@@ -1545,6 +1547,11 @@ export class World {
           point: { x: r.x, y: r.y, z: r.z },
           directHitPlayerId: hitPlayerId,
         });
+        continue;
+      }
+
+      if (shouldDetonateNear(r, players, this.getColliders())) {
+        toDetonate.push({ rocket: r, point: { x: r.x, y: r.y, z: r.z }, directHitPlayerId: null });
         continue;
       }
 
