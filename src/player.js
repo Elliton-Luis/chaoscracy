@@ -372,6 +372,7 @@ export class Player {
     this.gravityPull = null;
     this.guardUntil = 0;
     this.weaponMark = null;
+    this.teamId = null;
     this.abilityReadyAt = new Map();
     this.glueRing = null;
     this.warpId = null;

@@ -370,7 +370,7 @@ test('interface: constantes, estado inicial e recordKill', () => {
   const round = newRound(SPOTS);
   assert.deepEqual(round.snapshot(123), {
     objective: 'zone', scores: [], leaderId: null, winnerId: null,
-    zone: null, next: null, holderId: null, contested: false, movesInMs: 5000,
+    zone: null, next: null, holderId: null, holderTeam: null, contested: false, movesInMs: 5000,
   });
   round.addPlayer('b');
   round.addPlayer('a');

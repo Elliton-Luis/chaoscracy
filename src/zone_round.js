@@ -1,7 +1,6 @@
-import { PLAYER } from './config.js';
-import { buildCollidersFromMap } from './physics.js';
+import { findZoneSpots, ZONE_RADIUS } from './zone_spots.js';
 
-export const ZONE_RADIUS = 3.5;
+export { findZoneSpots, ZONE_RADIUS };
 export const ZONE_MOVE_MS = 45_000;
 export const ZONE_WARNING_MS = 10_000;
 export const ZONE_FIRST_MS = 5_000;
@@ -10,77 +9,6 @@ const POINT_MS = 1_000;
 const BELOW_ZONE = 0.5;
 const ABOVE_ZONE = 3;
 const MIN_MOVE_DISTANCE = 20;
-const MIN_SPAWN_DISTANCE = 8;
-const SPOT_SPACING = 4;
-const CELL_SIZE = 0.5;
-// Altura que a física sobe sem pulo.
-const STEP_HEIGHT = 0.42;
-const GROUND_EPSILON = 0.05;
-
-const distanceToRect = (x, z, rect) => Math.hypot(
-  x - Math.max(rect.minX, Math.min(rect.maxX, x)), z - Math.max(rect.minZ, Math.min(rect.maxZ, z)));
-
-// Grade do chão: marca as células em que o corpo de um jogador não cabe.
-function buildGroundGrid(mapData, blockers) {
-  const half = mapData.size / 2;
-  const width = Math.ceil(mapData.size / CELL_SIZE);
-  const blocked = new Uint8Array(width * width);
-  const toIndex = (value) => Math.max(0, Math.min(width - 1, Math.floor((value + half) / CELL_SIZE)));
-  const centerOf = (index) => (index + 0.5) * CELL_SIZE - half;
-  for (const rect of blockers) {
-    for (let col = toIndex(rect.minX - PLAYER.RADIUS); col <= toIndex(rect.maxX + PLAYER.RADIUS); col++) {
-      for (let row = toIndex(rect.minZ - PLAYER.RADIUS); row <= toIndex(rect.maxZ + PLAYER.RADIUS); row++) {
-        if (distanceToRect(centerOf(col), centerOf(row), rect) < PLAYER.RADIUS) blocked[row * width + col] = 1;
-      }
-    }
-  }
-  return { width, blocked, cellAt: (point) => toIndex(point.z) * width + toIndex(point.x) };
-}
-
-function floodFrom({ width, blocked }, start) {
-  const reached = new Uint8Array(blocked.length);
-  const queue = [start];
-  reached[start] = 1;
-  const visit = (cell) => {
-    if (reached[cell] || blocked[cell]) return;
-    reached[cell] = 1;
-    queue.push(cell);
-  };
-  for (let head = 0; head < queue.length; head++) {
-    const cell = queue[head];
-    const col = cell % width;
-    if (col > 0) visit(cell - 1);
-    if (col < width - 1) visit(cell + 1);
-    if (cell >= width) visit(cell - width);
-    if (cell + width < blocked.length) visit(cell + width);
-  }
-  return reached;
-}
-
-export function findZoneSpots(mapData) {
-  const spawns = mapData.spawns ?? [];
-  const colliders = buildCollidersFromMap(mapData).filter((box) => box.maxY > GROUND_EPSILON);
-  const floorGaps = [...(mapData.groundHoles ?? []), ...(mapData.ramps ?? [])];
-  const walkBlockers = colliders.filter((box) => box.maxY > STEP_HEIGHT && box.minY < PLAYER.HEIGHT);
-  const grid = buildGroundGrid(mapData, [...walkBlockers, ...floorGaps]);
-  // O chão é de mão dupla: ligar cada nascimento ao primeiro liga todos entre si.
-  const reached = spawns.length ? floodFrom(grid, grid.cellAt(spawns[0])) : null;
-  if (!reached || !spawns.every((spawn) => reached[grid.cellAt(spawn)])) return [];
-
-  // Telhados e passarelas também contam: a zona fica sempre a céu aberto.
-  const obstacles = [...colliders, ...floorGaps];
-  const limit = mapData.size / 2 - ZONE_RADIUS;
-  const spots = [];
-  for (let x = -limit; x <= limit; x += SPOT_SPACING) {
-    for (let z = -limit; z <= limit; z += SPOT_SPACING) {
-      const spot = { x, y: 0, z };
-      if (reached[grid.cellAt(spot)] &&
-          spawns.every((spawn) => Math.hypot(spawn.x - x, spawn.z - z) >= MIN_SPAWN_DISTANCE) &&
-          obstacles.every((rect) => distanceToRect(x, z, rect) >= ZONE_RADIUS)) spots.push(spot);
-    }
-  }
-  return spots;
-}
 
 function isInside(player, zone) {
   const height = player.y - zone.y;
@@ -89,11 +17,14 @@ function isInside(player, zone) {
 }
 
 export class ZoneRound {
-  constructor(spots, random = Math.random) {
+  constructor(spots, random = Math.random, { teamOf, onPoints } = {}) {
     this.spots = spots;
     this.random = random;
+    this.teamOf = teamOf;
+    this.onPoints = onPoints;
     this.scores = new Map();
-    this.zone = this.next = this.holderId = null;
+    this.enteredAt = new Map();
+    this.zone = this.next = this.holderId = this.holderTeam = null;
     this.contested = false;
     this.heldMs = 0;
     this.lastStepAt = 0;
@@ -106,8 +37,12 @@ export class ZoneRound {
 
   removePlayer(id) {
     this.scores.delete(id);
+    this.enteredAt.delete(id);
     if (this.holderId !== id) return;
-    this.holderId = null;
+    // Com times, o aliado que fica mantém o domínio e a fração de segundo.
+    this.holderId = this._longestInside([...this.enteredAt.keys()].map((key) => ({ id: key })))?.id ?? null;
+    if (this.holderId !== null) return;
+    this.holderTeam = null;
     this.heldMs = 0;
   }
 
@@ -125,7 +60,7 @@ export class ZoneRound {
     const scored = this._scoreHolder(players, Math.min(now, this.moveAt));
     const moved = now >= this.moveAt && this._moveZone(now);
     const warned = this._announceNext(now);
-    const occupied = this._updateOccupants(players);
+    const occupied = this._updateOccupants(players, now);
     this.lastStepAt = now;
     return scored || moved || warned || occupied;
   }
@@ -134,23 +69,40 @@ export class ZoneRound {
     return {
       objective: 'zone', scores: [...this.scores], leaderId: null, winnerId: null,
       zone: this.zone && { ...this.zone }, next: this.next && { ...this.next },
-      holderId: this.holderId, contested: this.contested,
+      holderId: this.holderId, holderTeam: this.holderTeam, contested: this.contested,
       movesInMs: this.moveAt === null ? ZONE_FIRST_MS : Math.max(0, this.moveAt - now),
     };
   }
 
   _scoreHolder(players, until) {
-    const holder = players.get(this.holderId);
-    if (!holder || !this.zone || !isInside(holder, this.zone)) return false;
-    for (const player of players.values()) {
-      if (player !== holder && isInside(player, this.zone)) return false;
-    }
+    const scorers = this._scorers(players);
+    if (!scorers.length) return false;
     this.heldMs += until - this.lastStepAt;
     const points = Math.floor(this.heldMs / POINT_MS);
     if (points <= 0) return false;
     this.heldMs -= points * POINT_MS;
-    this.scores.set(this.holderId, this.score(this.holderId) + points);
+    for (const player of scorers) this.scores.set(player.id, this.score(player.id) + points);
+    this.onPoints?.(this._longestInside(scorers).id, points);
     return true;
+  }
+
+  _occupants(players) {
+    if (!this.zone) return [];
+    return [...players.values()].filter((player) =>
+      isInside(player, this.zone) && (!this.teamOf || this.teamOf(player.id) !== null));
+  }
+
+  // Quem ganha o segundo: o dono sozinho ou, com times, os aliados sem nenhum rival.
+  _scorers(players) {
+    const inside = this._occupants(players);
+    if (this.teamOf) return inside.every((player) => this.teamOf(player.id) === this.holderTeam) ? inside : [];
+    return inside.length === 1 && inside[0].id === this.holderId ? inside : [];
+  }
+
+  // Empate no tempo de entrada: vale a ordem da lista.
+  _longestInside(players) {
+    const since = (player) => this.enteredAt.get(player.id) ?? Infinity;
+    return players.reduce((best, player) => (best && since(best) <= since(player) ? best : player), null);
   }
 
   _moveZone(now) {
@@ -160,6 +112,7 @@ export class ZoneRound {
     this.moveAt += ZONE_MOVE_MS;
     if (this.moveAt <= now) this.moveAt = now + ZONE_MOVE_MS;
     this.heldMs = 0;
+    if (this.zone !== previous) this.enteredAt.clear();
     return this.zone !== previous;
   }
 
@@ -179,22 +132,33 @@ export class ZoneRound {
     return choices[Math.floor(this.random() * choices.length)] ?? null;
   }
 
-  _updateOccupants(players) {
-    let count = 0;
-    let onlyId = null;
-    if (this.zone) {
-      for (const player of players.values()) {
-        if (!isInside(player, this.zone)) continue;
-        count++;
-        onlyId = player.id;
-      }
-    }
-    const holderId = count === 1 ? onlyId : null;
-    const contested = count > 1;
-    const changed = holderId !== this.holderId || contested !== this.contested;
-    if (holderId !== this.holderId) this.heldMs = 0;
+  _updateOccupants(players, now) {
+    const inside = this._occupants(players);
+    const { holderId, holderTeam, contested } = this.teamOf ? this._teamHold(inside, now) : this._soloHold(inside);
+    const changed = holderId !== this.holderId || holderTeam !== this.holderTeam || contested !== this.contested;
+    const lostHold = this.teamOf ? holderTeam !== this.holderTeam : holderId !== this.holderId;
+    if (lostHold) this.heldMs = 0;
     this.holderId = holderId;
+    this.holderTeam = holderTeam;
     this.contested = contested;
     return changed;
+  }
+
+  _soloHold(inside) {
+    return { holderId: inside.length === 1 ? inside[0].id : null, holderTeam: null, contested: inside.length > 1 };
+  }
+
+  _teamHold(inside, now) {
+    const present = new Set(inside.map((player) => player.id));
+    for (const id of this.enteredAt.keys()) {
+      if (!present.has(id)) this.enteredAt.delete(id);
+    }
+    for (const id of present) {
+      if (!this.enteredAt.has(id)) this.enteredAt.set(id, now);
+    }
+    const teams = new Set(inside.map((player) => this.teamOf(player.id)));
+    const holderTeam = teams.size === 1 ? [...teams][0] : null;
+    const holderId = holderTeam === null ? null : this._longestInside(inside).id;
+    return { holderId, holderTeam, contested: teams.size > 1 };
   }
 }

@@ -10,6 +10,8 @@ import { PracticeBot } from './practice_bot.js';
 import { PracticeChallenges } from './practice_challenges.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
 import { ObjectiveController } from './objective_controller.js';
+import { TeamController } from './team_controller.js';
+import { areAllies } from './teams.js';
 import { adjustChaosMovement, modifyChaosDamage } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
@@ -27,7 +29,7 @@ const INFINITE_THROW_INTERVAL = 0.35;
 
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
-  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.PING, MSG.PONG,
+  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.TEAM_STATE, MSG.PING, MSG.PONG,
 ]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
@@ -125,6 +127,7 @@ export class Game {
     this._matchObjective = 'deathmatch';
     this.objectiveRound = null;
     this.objectiveState = null;
+    this.teamState = null;
     this._strikeSeq = 0;
     this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
@@ -248,6 +251,10 @@ export class Game {
 
   get objective() {
     return this._objectiveController ??= new ObjectiveController(this);
+  }
+
+  get teams() {
+    return this._teamController ??= new TeamController(this);
   }
 
   _loadSettings() {
@@ -637,6 +644,7 @@ export class Game {
     this._isTestMode = true;
     this._roomMode = 'normal';
     this._matchObjective = 'deathmatch';
+    this.teams.clear();
     this._loadMap('shooting_range');
     this._enterMatch({
       localId: 'local-tester',
@@ -674,7 +682,7 @@ export class Game {
     }
   }
 
-  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes, chaosIntervalSeconds, objective }) {
+  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes, chaosIntervalSeconds, objective, teams: teamChoice }) {
     this._setCustomizePreview(false);
     this._isTestMode = false;
     this._chaosIntervalSeconds = normalizeChaosIntervalSeconds(chaosIntervalSeconds);
@@ -688,6 +696,8 @@ export class Game {
       this._roomMode = roomMode;
       this._matchObjective = normalizeMatchObjective(roomMode, objective);
       this._hostId = peerId;
+      this.teams.create(this._matchObjective, teamChoice);
+      this.teams.join(peerId);
       this._roomCode = roomCode;
       this._nextSpawnSlot = 1;
       this._lobbyPhase = 'waiting';
@@ -731,6 +741,7 @@ export class Game {
       this.isHost = false;
       this._roomMode = mode;
       this._matchObjective = 'deathmatch';
+      this.teams.clear();
       this._roomCode = roomCode;
       this._lobbyPhase = 'waiting';
       this._lobbyPlayers.clear();
@@ -775,6 +786,7 @@ export class Game {
     const payload = {
       type: MSG.LOBBY_STATE,
       objective: this._matchObjective,
+      teams: this.teamState ?? null,
       hostId: this._hostId,
       phase: this._lobbyPhase,
       matchMinutes: this._matchDurationMin,
@@ -799,6 +811,7 @@ export class Game {
     this._hostStartMapVote();
     this.net.broadcastEvent({
       type: MSG.LOBBY_TO_VOTE,
+      teams: this.teamState ?? null,
       remaining: this._mapVoteTimer,
       votes: Object.fromEntries(this._mapVotes.entries()),
     });
@@ -924,6 +937,7 @@ export class Game {
     this.localPlayer = local;
     local.loadout = this.loadout;
     this.players.set(localId, local);
+    this.teams.applyTo(local);
     this._syncCamera(true);
 
     this.ui.setMenuBusy(false, '');
@@ -1186,9 +1200,11 @@ export class Game {
 
     this._mapVotes.clear();
     if (this._lobbyPhase === 'voting') {
+      this.teams.balance();
       const playersList = [...this._lobbyPlayers.values()];
       const startMsg = {
         type: MSG.MATCH_START,
+        teams: this.teamState ?? null,
         objective: this._matchObjective,
         mapId: targetMapId,
         wasRandom,
@@ -1201,7 +1217,10 @@ export class Game {
       return;
     }
 
-    const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom, matchMinutes: this._matchDurationMin };
+    this.teams.restart();
+    this.teams.balance();
+    const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom, matchMinutes: this._matchDurationMin,
+      teams: this.teamState ?? null };
     this._applyMapChange(targetMapId, wasRandom, this._matchDurationMin);
     this.net.broadcastEvent(msg);
     this._hostStartRuleVote();
@@ -1396,6 +1415,7 @@ export class Game {
       .map((p) => ({
         id: p.id,
         name: p.name,
+        teamId: p.teamId ?? null,
         kills: p.kills || 0,
         deaths: p.deaths || 0,
         damageDealt: Math.round(p.damageDealt || 0),
@@ -1405,13 +1425,14 @@ export class Game {
     const rankings = rankMatchPlayers(entries, this._matchObjective);
 
     const winnerId = this.objectiveRound?.snapshot().winnerId ?? null;
-    const msg = { type: MSG.MATCH_END, rankings, winnerId };
-    this._applyMatchEnd(rankings, winnerId);
+    const teamResult = this.teams.match?.result() ?? null;
+    const msg = { type: MSG.MATCH_END, rankings, winnerId, teamResult };
+    this._applyMatchEnd(rankings, winnerId, teamResult);
     this.net.broadcastEvent(msg);
   }
 
   _resetFlagRound() {
-    this.flagRound = this.mapData.flagTower && this.isHost ? new FlagRound(this.mapData.flagTower) : null;
+    this.flagRound = this.mapData.flagTower && this.isHost ? new FlagRound(this.mapData.flagTower, this.teams.roundOptions()) : null;
     this.flagState = this.mapData.flagTower ? { carrierId: null, position: this.mapData.flagTower, dropped: false, scores: [] } : null;
     this._updateFlagDisplay();
   }
@@ -1434,7 +1455,7 @@ export class Game {
     if (this.flagRound?.drop(player, this._gameTimeMs, (p) => this.world.getGroundBelow(p))) this._publishFlag();
   }
 
-  _applyMatchEnd(rankings, winnerId = null) {
+  _applyMatchEnd(rankings, winnerId = null, teamResult = null) {
     this._matchEnded = true;
     this._matchRemainingSec = 0;
     this._resetRuleRound();
@@ -1456,6 +1477,8 @@ export class Game {
     this.inMatch = false;
     this._resetRuleRound();
     this.ui.hideMatchEnd();
+    this.teams.restart();
+    this.teams.balance();
 
     if (this.localPlayer && !this._localPendingInfo) {
       this._localPendingInfo = {
@@ -1495,6 +1518,7 @@ export class Game {
     this._matchObjective = 'deathmatch';
     this.flagRound = this.flagState = null;
     this.objective.stop();
+    this.teams.clear();
     this._setScoped(false);
     this._arsenalOpen = false;
     this._mapVoteOpen = false;
@@ -1825,6 +1849,7 @@ export class Game {
 
     this.scene.add(remote.meshGroup);
     this.players.set(id, remote);
+    this.teams.applyTo(remote);
     this._applyPlayerChaosEffects(remote);
     this._refreshScoreboard();
     return remote;
@@ -1845,6 +1870,8 @@ export class Game {
       this._lobbyPlayers.delete(peerId);
       this._mapVotes.delete(peerId);
       if (this.isHost) {
+        this.teams.leave(peerId);
+        this.teams.balance();
         this._hostBroadcastLobbyState();
         if (this._lobbyPhase === 'voting') this._hostBroadcastMapVoteState();
       } else {
@@ -1852,6 +1879,9 @@ export class Game {
       }
       return;
     }
+
+    // Recusado por sala cheia nunca entrou.
+    if (this.isHost && this.teams.isOutsider(peerId)) return;
 
     const p = this.players.get(peerId);
     if (p) {
@@ -1868,6 +1898,7 @@ export class Game {
     if (this.isHost) {
       this.net.broadcastEvent({ type: MSG.PLAYER_LEFT, id: peerId });
       this.objective.removePlayer(peerId);
+      this.teams.leave(peerId);
       if (this._ruleRound.open) {
         this._ruleRound.votes.delete(peerId);
         this._hostUpdateRuleVote();
@@ -1910,8 +1941,9 @@ export class Game {
 
     switch (msg.type) {
       case MSG.HELLO: {
-        if (!this.isHost) return;
+        if (!this.isHost || this.teams.turnAway(peerId)) return;
         const spawnIndex = this._nextSpawnSlot++;
+        this.teams.join(peerId);
 
         // Se ainda estamos na Sala de Espera / Votação de Mapa, adiciona ao lobby!
         if (this._lobbyPhase) {
@@ -1963,6 +1995,7 @@ export class Game {
         this.net.sendEvent(peerId, {
           type: MSG.WELCOME,
           objective: this._matchObjective,
+          teams: this.teamState ?? null,
           flag: this.flagState,
           objectiveState: this.objective.zone.welcomeState(),
           mapId: this.mapData.id,
@@ -2004,6 +2037,7 @@ export class Game {
       case MSG.LOBBY_STATE: {
         if (this.isHost) return;
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
+        this.teams.apply(msg.teams);
         this._hostId = msg.hostId;
         this._lobbyPhase = msg.phase || 'waiting';
         if (msg.matchMinutes != null) {
@@ -2035,6 +2069,7 @@ export class Game {
 
       case MSG.LOBBY_TO_VOTE: {
         if (this.isHost) return;
+        this.teams.apply(msg.teams);
         this._matchEnded = false;
         this.inMatch = false;
         this._resetRuleRound();
@@ -2066,13 +2101,14 @@ export class Game {
       case MSG.MATCH_START: {
         if (this.isHost) return;
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
+        this.teams.apply(msg.teams);
         this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players, msg.matchMinutes);
         break;
       }
 
       case MSG.MATCH_END: {
         if (this.isHost) return;
-        this._applyMatchEnd(msg.rankings || [], msg.winnerId ?? null);
+        this._applyMatchEnd(msg.rankings || [], msg.winnerId ?? null, msg.teamResult ?? null);
         break;
       }
 
@@ -2090,8 +2126,19 @@ export class Game {
         break;
       }
 
+      case MSG.TEAM_STATE: {
+        this.teams.receive(msg.state);
+        break;
+      }
+
+      case MSG.ROOM_FULL: {
+        if (!this.isHost) this.teams.leaveFullRoom();
+        break;
+      }
+
       case MSG.WELCOME: {
         if (this.isHost) return;
+        this.teams.apply(msg.teams);
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         if (msg.matchMinutes != null) {
           this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(msg.matchMinutes) || 5)));
@@ -2204,7 +2251,7 @@ export class Game {
       }
 
       case MSG.MAP_VOTE_CAST: {
-        if (this.isHost) {
+        if (this.isHost && !this.teams.isOutsider(peerId)) {
           this._hostRecordMapVote(peerId, msg.mapId);
         }
         break;
@@ -2219,6 +2266,7 @@ export class Game {
 
       case MSG.MAP_CHANGE: {
         if (!this.isHost) {
+          this.teams.apply(msg.teams);
           this._applyMapChange(msg.mapId, Boolean(msg.wasRandom), msg.matchMinutes);
         }
         break;
@@ -3000,6 +3048,7 @@ export class Game {
       let best = cfg.chain.range;
       for (const player of this.players.values()) {
         if (!player.alive || player.spawnProtectionTimer > 0 || used.has(player.id)) continue;
+        if (areAllies(this.players.get(shooterId), player)) continue;
         const to = this._weaponEffectCenter(player);
         const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
         if (distance >= best || !hasLineOfSight(from.x, from.y, from.z, to.x, to.y, to.z, this.world.getColliders())) continue;
@@ -3069,6 +3118,7 @@ export class Game {
     const attacker = this.players.get(attackerId);
     const crystalHit = attackerId === null && weaponNameOverride === CRYSTAL_BOSS_NAME;
     if (!victim || (!attacker && !crystalHit) || !victim.alive) return;
+    if (areAllies(attacker, victim)) return;
 
     // Respeita proteção temporária de respawn:
     // - Se ainda não andou (parado nos 10s iniciais), permanece invulnerável.
@@ -3216,6 +3266,7 @@ export class Game {
     };
     this._applyDeathEvent(deathEvent);
     this.net.broadcastEvent(deathEvent);
+    this.teams.recordKill(attacker, victim);
     this.objective.recordKill({ attackerId: deathEvent.attackerId, victimId: victim.id, ...killSource });
   }
 
@@ -3473,6 +3524,7 @@ export class Game {
         if (!this._isTestMode && this._matchRemainingSec > 0) {
           this._matchRemainingSec = Math.max(0, this._matchRemainingSec - frameDt);
           this.ui.updateMatchTimer(this._matchRemainingSec, true);
+          this.teams.stepClock();
           if (this.isHost && this._matchRemainingSec <= 0) {
             this._hostEndMatch();
           }
@@ -3973,6 +4025,7 @@ export class Game {
             this.ui.updateRespawnCountdown(player.respawnTimer);
           }
           if (player.respawnTimer <= 0) {
+            this.teams.balance(player.id);
             const spawn = player.isDummy
               ? player.dummySpawn
               : this.world.getRandomSpawnPoint(this.players.values(), player.id);
@@ -5031,7 +5084,7 @@ export class Game {
       let best = skill.range + 0.35;
       for (const hit of hits) {
         const candidate = this.players.get(hit.victimId);
-        if (!candidate?.alive || candidate === attacker) continue;
+        if (!candidate?.alive || candidate === attacker || areAllies(attacker, candidate)) continue;
         const to = this._weaponEffectCenter(candidate);
         const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
         if (distance >= best || !hasLineOfSight(from.x, from.y, from.z, to.x, to.y, to.z, this.world.getColliders())) continue;
@@ -5085,7 +5138,7 @@ export class Game {
     let totalHeal = 0;
     for (const h of hits) {
       const victim = this.players.get(h.victimId);
-      if (!victim || !victim.alive || victim.id === attackerId) continue;
+      if (!victim || !victim.alive || victim.id === attackerId || areAllies(attacker, victim)) continue;
       if (cfg.category) {
         if (seen.has(victim.id) || Math.hypot(attacker.x - victim.x, attacker.y - victim.y, attacker.z - victim.z) > maxRange + 0.75 ||
           !hasLineOfSight(attacker.x, attacker.y + 0.85, attacker.z, victim.x, victim.y + 0.85, victim.z, this.world.getColliders())) continue;

@@ -1,8 +1,8 @@
 import { findZoneSpots, ZONE_FIRST_MS, ZoneRound } from './zone_round.js';
 
-export const ZONE_INITIAL_STATE = { zone: null, next: null, holderId: null, contested: false, movesInMs: ZONE_FIRST_MS };
+export const ZONE_INITIAL_STATE = { zone: null, next: null, holderId: null, holderTeam: null, contested: false, movesInMs: ZONE_FIRST_MS };
 
-export const createZoneRound = (game) => new ZoneRound(findZoneSpots(game.mapData));
+export const createZoneRound = (game) => new ZoneRound(findZoneSpots(game.mapData), Math.random, game.teams.roundOptions());
 
 // Liga o relógio, a rede e a tela da Zona Móvel ao jogo.
 export class ZoneObjective {

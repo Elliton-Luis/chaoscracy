@@ -34,7 +34,8 @@ export function addFlagTower(map) {
 }
 
 export class FlagRound {
-  constructor(home) {
+  constructor(home, { onPoints } = {}) {
+    this.onPoints = onPoints;
     this.home = { ...home };
     this.position = this.home;
     this.carrierId = null;
@@ -70,6 +71,7 @@ export class FlagRound {
       const earned = 1 + Math.floor((now - this.nextPointAt) / 1000);
       this.scores.set(carrier.id, (this.scores.get(carrier.id) ?? 0) + earned);
       this.nextPointAt += earned * 1000;
+      this.onPoints?.(carrier.id, earned);
       return true;
     }
     const returning = this.returnAt > 0 && now >= this.returnAt;

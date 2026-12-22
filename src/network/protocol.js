@@ -39,6 +39,8 @@ export const MSG = {
   RULE_VOTE_STATE: 'rule_vote_state',
   PING: 'ping',
   PONG: 'pong',
+  TEAM_STATE: 'team_state',
+  ROOM_FULL: 'room_full',
 };
 
 export const ROOM_MODES = {
