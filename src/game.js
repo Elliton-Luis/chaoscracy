@@ -2178,7 +2178,7 @@ export class Game {
       }
 
       case MSG.WEAPON_EFFECT: {
-        if (!this.isHost) this._applyWeaponEffect(msg);
+        this._handleWeaponEffect(peerId, msg);
         break;
       }
 
@@ -2191,22 +2191,6 @@ export class Game {
         if (!this.isHost) this._applyRocketExplode(msg);
         break;
       }
-      case MSG.WEAPON_EFFECT: {
-        if (this.isHost) {
-          if (msg.kind === 'cloak') {
-            const p = this.players.get(peerId);
-            const cCfg = WEAPONS.cloak_device;
-            if (p?.alive && p.weaponId === 'cloak_device' && this._gameTimeMs >= (p.cloakReadyAt ?? 0)) {
-              p.cloakReadyAt = this._gameTimeMs + cCfg.cloakCooldown * 1000;
-              this._emitOddWeaponEffect({ kind: 'cloak', targetId: peerId, weaponId: 'cloak_device', durationMs: cCfg.cloakDuration * 1000 });
-            }
-          }
-        } else {
-          this._applyOddWeaponEffect(msg);
-        }
-        break;
-      }
-
       case MSG.GRENADE_THROW: {
         this._handleIncomingGrenadeThrow(peerId, msg);
         break;
@@ -3035,6 +3019,23 @@ export class Game {
     const msg = { type: MSG.WEAPON_EFFECT, ...effect };
     this._applyWeaponEffect(msg);
     this.net.broadcastEvent(msg);
+  }
+
+  _handleWeaponEffect(peerId, msg) {
+    if (!this.isHost) {
+      // Efeito que chega depois da morte do alvo não deixa marca nem faísca.
+      if (this.players.get(msg.playerId)?.alive === false) return;
+      if (['arc', 'mark', 'spring'].includes(msg.kind)) this._applyWeaponEffect(msg);
+      else this._applyOddWeaponEffect(msg);
+      return;
+    }
+    // Do convidado, o host só aceita a Camuflagem, e só para quem enviou.
+    if (msg.kind !== 'cloak') return;
+    const player = this.players.get(peerId);
+    if (!player?.alive || player.weaponId !== 'cloak_device' || this._gameTimeMs < (player.cloakReadyAt ?? 0)) return;
+    const { cloakCooldown, cloakDuration } = WEAPONS.cloak_device;
+    player.cloakReadyAt = this._gameTimeMs + cloakCooldown * 1000;
+    this._emitOddWeaponEffect({ kind: 'cloak', targetId: peerId, weaponId: 'cloak_device', durationMs: cloakDuration * 1000 });
   }
 
   _applyWeaponEffect(msg) {
