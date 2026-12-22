@@ -11,6 +11,10 @@ import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 import { batchStaticMeshes, DenseInstances, SpatialMeshGrid } from './render_optimization.js';
+import { getMapVisual } from './map_visuals.js';
+import { createGroundSurface } from './ground_surface.js';
+import { createHorizon } from './map_horizon.js';
+import { PlayerShadows } from './player_shadows.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
 const _pos = new THREE.Vector3();
@@ -37,28 +41,30 @@ export class World {
     this._projMats = new Map();
     this.colliders = buildCollidersFromMap(mapData);
     this.ramps = mapData.ramps || [];
+    this.visual = getMapVisual(mapData.id);
 
     this._setupLighting();
     this._buildGeometry();
     this._initEffectPools();
+    this.playerShadows = new PlayerShadows(this.group);
+    this.findGroundBelow = (point) => this.getGroundBelow(point);
     this.scene.add(this.group);
   }
 
   _setupLighting() {
-    const skyColor = this.mapData.skyColor ?? 0x8db4d6;
-    const fogColor = this.mapData.fogColor ?? skyColor;
+    const { sky, fog, sun, hemisphere, fill } = this.visual;
 
-    this.scene.background = new THREE.Color(skyColor);
+    this.scene.background = new THREE.Color(sky.top);
     const size = this.mapData.size || 40;
-    this.scene.fog = new THREE.Fog(fogColor, size * 0.65, size * 1.95);
+    this.scene.fog = new THREE.Fog(fog, size * 0.75, size * 2.1);
 
     // Domo de céu pré-assado (1 draw call): gradiente suave do horizonte claro até o azul do topo
     const skyRadius = Math.min(320, Math.max(150, size * 1.9));
     const skyGeo = new THREE.SphereGeometry(skyRadius, 16, 10);
     const skyPos = skyGeo.attributes.position;
     const skyColors = new Float32Array(skyPos.count * 3);
-    const topCol = new THREE.Color(skyColor).offsetHSL(0, 0.04, -0.05);
-    const horizonCol = new THREE.Color(fogColor).lerp(new THREE.Color(0xf4f8fc), 0.35);
+    const topCol = new THREE.Color(sky.top);
+    const horizonCol = new THREE.Color(sky.horizon);
     const cTmp = new THREE.Color();
     for (let i = 0; i < skyPos.count; i++) {
       const ny = Math.max(0, Math.min(1, (skyPos.getY(i) / skyRadius + 0.15) / 1.15));
@@ -81,46 +87,49 @@ export class World {
     this.blackoutFog = new THREE.Fog(0x090a0e, 2, 13);
     this.companyFog = new THREE.Fog(0x24243b, size * 0.19, size * 0.95);
     this._freezeStatic(skyDome);
+    this.horizon = createHorizon(this.visual, size);
+    skyDome.add(this.horizon);
     this.group.add(skyDome);
 
     // Iluminação atmosférica de 3 pontos (key quente, bounce celeste e contra-luz suave)
-    const hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x5c5347, 1.12);
+    const hemiLight = new THREE.HemisphereLight(hemisphere.sky, hemisphere.ground, hemisphere.intensity);
     hemiLight.position.set(0, 42, 0);
     hemiLight.matrixAutoUpdate = false;
     hemiLight.updateMatrix();
     this.group.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.18);
-    dirLight.position.set(28, 44, 20);
+    const sunDir = new THREE.Vector3().copy(sun.direction).normalize();
+    this._sunDirection = sunDir;
+    const dirLight = new THREE.DirectionalLight(sun.color, sun.intensity);
+    dirLight.position.copy(sunDir).multiplyScalar(56);
     dirLight.matrixAutoUpdate = false;
     dirLight.updateMatrix();
     this.group.add(dirLight);
 
-    const fillLight = new THREE.DirectionalLight(0x8ec5f0, 0.48);
-    fillLight.position.set(-26, 20, -22);
+    const fillLight = new THREE.DirectionalLight(fill.color, fill.intensity);
+    fillLight.position.set(-sunDir.x, 0.45, -sunDir.z).multiplyScalar(40);
     fillLight.matrixAutoUpdate = false;
     fillLight.updateMatrix();
     this.group.add(fillLight);
-    this.mapLights = [[hemiLight, 1.12], [dirLight, 1.18], [fillLight, 0.48]];
+    this.mapLights = [[hemiLight, hemisphere.intensity], [dirLight, sun.intensity], [fillLight, fill.intensity]];
 
     // Disco solar sutil no céu na direção da luz principal
     const sunRadius = Math.max(125, size * 1.65);
-    const sunDir = new THREE.Vector3(28, 44, 20).normalize();
     const sunHalo = new THREE.Mesh(
       new THREE.CircleGeometry(14, 20),
-      new THREE.MeshBasicMaterial({ color: 0xfff7dc, transparent: true, opacity: 0.22, fog: false, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: sun.color, transparent: true, opacity: 0.3, fog: false, depthWrite: false })
     );
     sunHalo.position.copy(sunDir).multiplyScalar(sunRadius);
     sunHalo.lookAt(0, 0, 0);
     this._freezeStatic(sunHalo);
     const sunCore = new THREE.Mesh(
       new THREE.CircleGeometry(5.5, 16),
-      new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.72, fog: false, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: sun.color, transparent: true, opacity: 0.85, fog: false, depthWrite: false })
     );
     sunCore.position.copy(sunDir).multiplyScalar(sunRadius - 0.5);
     sunCore.lookAt(0, 0, 0);
     this._freezeStatic(sunCore);
-    this.group.add(sunHalo, sunCore);
+    skyDome.add(sunHalo, sunCore);
   }
 
   // Pre-baked lighting suave via vertex colors (AO de contato no chão + bounce direcional, 0 custo em runtime)
@@ -163,8 +172,8 @@ export class World {
       const groundAO = wy < 0.85 ? 0.83 + (Math.max(0, wy) / 0.85) * 0.17 : 1.0;
       const localGrad = 0.96 + Math.max(0, Math.min(1, (pos.getY(i) + halfH) / (halfH * 2))) * 0.06;
 
-      // Iluminação direcional pré-assada (sol em +X/+Y/+Z, sombra azulada suave em -X/-Z)
-      const sunDot = nx * 0.48 + ny * 0.78 + nz * 0.36;
+      // Iluminação direcional pré-assada (sol do perfil do mapa, sombra azulada no lado oposto)
+      const sunDot = nx * this._sunDirection.x + ny * this._sunDirection.y + nz * this._sunDirection.z;
       const dirBake = 0.91 + Math.max(-1, Math.min(1, sunDot)) * 0.11;
 
       const shade = Math.max(0.74, Math.min(1.08, groundAO * localGrad * dirBake));
@@ -236,10 +245,15 @@ export class World {
       perimeter: makeMat(wallTexLong, 0xc25d38, true),
       concrete: makeMat(this.textures.concreteWall, 0x928878, true),
       crate: makeMat(this.textures.metalCrate, 0x485c45, true),
-      rust: makeMat(this.textures.rustMetal, 0x7c432b, true),
+      rust: new THREE.MeshLambertMaterial({
+        color: this.visual.accent,
+        map: this.textures.rustMetal || null,
+        flatShading: true,
+        vertexColors: true,
+      }),
       brick: makeMat(this.textures.stoneBrick, 0x7c6c5e, true),
       darkStone: new THREE.MeshLambertMaterial({
-        color: this.textures.stoneBrick ? 0x465260 : 0x3b424c,
+        color: this.textures.stoneBrick ? 0xaec4f0 : 0x6b7a96,
         map: this.textures.stoneBrick || null,
         flatShading: true,
         vertexColors: true,
@@ -277,10 +291,16 @@ export class World {
       floor.position.set(x, 0, z);
       floor.rotation.x = -Math.PI / 2;
       this._freezeStatic(floor);
+      floor.visible = false;
       this.floors.push(floor);
       this.group.add(floor);
       this.solidMeshes.push(floor);
     }
+    const ground = createGroundSurface(this.mapData, floorMat, this.visual);
+    this.floorMesh = ground.floorMesh;
+    this.groundDetailMesh = ground.groundDetailMesh;
+    this._extraTextures.push(ground.texture);
+    this.group.add(this.floorMesh, this.groundDetailMesh);
 
     const wallSpecs = [
       { x: 0, y: wallHeight / 2, z: -half - wallThickness / 2, w: size + wallThickness * 2, h: wallHeight, d: wallThickness },
@@ -709,7 +729,7 @@ export class World {
 
   setChaosIce(active) {
     this._chaosIce = Boolean(active);
-    for (const floor of this.floors) floor.material = active ? this.materials.ice : this.baseFloorMaterial;
+    this.floorMesh.material = active ? this.materials.ice : this.baseFloorMaterial;
   }
 
   setChaosBlackout(active) {
@@ -1971,6 +1991,7 @@ export class World {
     this.setCompanyRoster([]);
     this.setHurricane(false);
     this.scene.remove(this.group);
+    this.playerShadows.dispose();
     const geometries = new Set();
     const materials = new Set(Object.values(this.materials));
     this.group.traverse((obj) => {

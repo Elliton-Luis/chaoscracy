@@ -31,6 +31,8 @@ const EVENTS_DURING_RULE_VOTE = new Set([
 
 const SETTINGS_KEY = 'arena97_settings_v1';
 const BASE_FOV = 75;
+// Velocidade vertical mínima para tratar um jogador remoto como no ar.
+const AIRBORNE_MIN_SPEED = 0.01;
 const markerFrustum = new THREE.Frustum();
 const markerProjection = new THREE.Matrix4();
 const markerBounds = new THREE.Sphere(new THREE.Vector3(), 3.4);
@@ -138,8 +140,8 @@ export class Game {
       powerPreference: 'high-performance',
     });
     this.renderer.shadowMap.enabled = false;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.container.appendChild(this.renderer.domElement);
 
@@ -1758,6 +1760,7 @@ export class Game {
     }
     this.players.clear();
     this.localPlayer = null;
+    this.world?.playerShadows?.update(this.players, this.world.findGroundBelow);
   }
 
   _addRemotePlayer({
@@ -3491,6 +3494,7 @@ export class Game {
           this._updateRemotePlayers(now, frameDt);
           if (this.flagState) this._updateFlagDisplay();
           this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
+          this.world.playerShadows.update(this.players, this.world.findGroundBelow);
           this._updateFirstPersonWeaponSprite(frameDt);
           this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId), this.camera.quaternion);
           this._updateCompanyBossHud();
@@ -5343,6 +5347,7 @@ export class Game {
         p.z = sampled.z;
         p.vx = sampled.vx ?? 0;
         p.vz = sampled.vz ?? 0;
+        p.airborne = Math.abs(sampled.vy ?? 0) > AIRBORNE_MIN_SPEED;
         p.yaw = sampled.yaw;
         p.pitch = sampled.pitch;
         p.crouching = Boolean(sampled.crouching);

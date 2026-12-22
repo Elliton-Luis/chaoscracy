@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { ODD_WEAPON_ART } from './odd_weapon_art.js';
 
-function mulberry32(seed) {
+export function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
     a |= 0;
@@ -16,14 +16,14 @@ function mulberry32(seed) {
   };
 }
 
-function createCanvas(w, h) {
+export function createCanvas(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   return canvas;
 }
 
-function configureRetroTexture(canvas, repeatX = 1, repeatY = 1) {
+export function configureRetroTexture(canvas, repeatX = 1, repeatY = 1) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -95,26 +95,26 @@ function createFloorCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(202);
 
-  ctx.fillStyle = '#2b323b';
+  ctx.fillStyle = '#56657c';
   ctx.fillRect(0, 0, s, s);
 
   const half = s / 2;
   for (let gx = 0; gx < 2; gx++) {
     for (let gy = 0; gy < 2; gy++) {
-      const v = 46 + Math.floor(rand() * 12);
-      ctx.fillStyle = `rgb(${v}, ${v + 5}, ${v + 10})`;
+      const v = 98 + Math.floor(rand() * 14);
+      ctx.fillStyle = `rgb(${v}, ${v + 13}, ${v + 34})`;
       ctx.fillRect(gx * half + 2, gy * half + 2, half - 4, half - 4);
     }
   }
 
-  ctx.fillStyle = '#1e2328';
+  ctx.fillStyle = '#414d63';
   ctx.fillRect(0, 0, s, 2);
   ctx.fillRect(0, half, s, 2);
   ctx.fillRect(0, 0, 2, s);
   ctx.fillRect(half, 0, 2, s);
 
   for (let i = 0; i < 16; i++) {
-    ctx.fillStyle = `rgba(18, 22, 26, ${0.18 + rand() * 0.22})`;
+    ctx.fillStyle = `rgba(48, 60, 88, ${0.14 + rand() * 0.18})`;
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 8 + rand() * 16, 6 + rand() * 14);
   }
 
@@ -167,32 +167,11 @@ function createMetalCrateCanvas() {
   return c;
 }
 
-// Textura 128x128: Metal enferrujado terracota com faixa zebrada de alerta industrial
-function createRustMetalCanvas() {
-  const s = 128;
-  const c = createCanvas(s, s);
-  const ctx = c.getContext('2d');
-  const rand = mulberry32(404);
-
-  ctx.fillStyle = '#a44a28';
-  ctx.fillRect(0, 0, s, s);
-
-  for (let x = 0; x < s; x += 32) {
-    ctx.fillStyle = x % 64 === 0 ? 'rgba(184, 84, 44, 0.55)' : 'rgba(142, 60, 30, 0.55)';
-    ctx.fillRect(x + 2, 0, 28, s);
-    ctx.fillStyle = '#4c1f0f';
-    ctx.fillRect(x, 0, 2, s);
-  }
-
-  for (let i = 0; i < 36; i++) {
-    ctx.fillStyle = `rgba(${155 + Math.floor(rand() * 35)}, ${68 + Math.floor(rand() * 25)}, 28, ${0.28 + rand() * 0.35})`;
-    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 5 + rand() * 16, 6 + rand() * 18);
-  }
-
-  // Faixa de alerta amarela/preta bem visível
-  ctx.fillStyle = '#d99b1e';
+// Faixa zebrada em tons de cinza: acompanha a tinta do mapa
+function drawGrayHazardStripe(ctx, s) {
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, s - 18, s, 12);
-  ctx.fillStyle = '#1c1917';
+  ctx.fillStyle = '#4a4a4a';
   for (let x = -16; x < s + 16; x += 16) {
     ctx.beginPath();
     ctx.moveTo(x, s - 6);
@@ -202,8 +181,38 @@ function createRustMetalCanvas() {
     ctx.closePath();
     ctx.fill();
   }
+}
 
-  addGrain(ctx, s, s, 405, 18);
+// Textura 128x128: Metal pintado claro e neutro; cada mapa o tinge com a sua cor de destaque
+function createRustMetalCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(404);
+
+  ctx.fillStyle = '#e4e4e4';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let x = 0; x < s; x += 32) {
+    ctx.fillStyle = x % 64 === 0 ? '#f4f4f4' : '#d2d2d2';
+    ctx.fillRect(x + 2, 0, 28, s);
+    ctx.fillStyle = '#7a7a7a';
+    ctx.fillRect(x, 0, 2, s);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 2, 0, 2, s);
+    ctx.fillStyle = '#8c8c8c';
+    ctx.fillRect(x + 8, 8, 4, 4);
+    ctx.fillRect(x + 8, s - 30, 4, 4);
+  }
+
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = `rgba(90, 90, 90, ${0.1 + rand() * 0.18})`;
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 3 + rand() * 9, 2 + rand() * 5);
+  }
+
+  drawGrayHazardStripe(ctx, s);
+
+  addGrain(ctx, s, s, 405, 14);
   return c;
 }
 
@@ -273,14 +282,14 @@ function createWoodPlankCanvas() {
   return c;
 }
 
-// Textura 128x128: Muro perimetral de alto destaque (tijolo terracota/laranja queimado + faixa clara)
+// Textura 128x128: Muro perimetral (tijolo rosado pouco saturado + faixa clara)
 function createPerimeterWallCanvas() {
   const s = 128;
   const c = createCanvas(s, s);
   const ctx = c.getContext('2d');
   const rand = mulberry32(707);
 
-  ctx.fillStyle = '#a84f2f';
+  ctx.fillStyle = '#96726e';
   ctx.fillRect(0, 0, s, s);
 
   const rows = 6;
@@ -289,26 +298,26 @@ function createPerimeterWallCanvas() {
     const y = Math.floor(r * rh);
     const offset = (r % 2) * 21;
     for (let x = -24; x < s; x += 42) {
-      const rr = 178 + Math.floor(rand() * 28);
-      const gg = 84 + Math.floor(rand() * 20);
-      const bb = 48 + Math.floor(rand() * 14);
+      const rr = 162 + Math.floor(rand() * 24);
+      const gg = 122 + Math.floor(rand() * 18);
+      const bb = 116 + Math.floor(rand() * 14);
       ctx.fillStyle = `rgb(${rr}, ${gg}, ${bb})`;
       ctx.fillRect(x + offset + 2, y + 2, 38, Math.ceil(rh) - 3);
     }
-    ctx.fillStyle = '#5c2816';
+    ctx.fillStyle = '#5a4250';
     ctx.fillRect(0, y, s, 2);
   }
 
   // Faixa horizontal clara no topo + faixa de destaque amarela para leitura instantânea dos limites
-  ctx.fillStyle = '#d6c8b4';
+  ctx.fillStyle = '#eadfd0';
   ctx.fillRect(0, 0, s, 14);
   ctx.fillStyle = '#eab308';
   ctx.fillRect(0, 14, s, 6);
-  ctx.fillStyle = '#3b1d12';
+  ctx.fillStyle = '#3a2838';
   ctx.fillRect(0, 20, s, 3);
 
   // Rodapé escuro marcado na base do muro
-  ctx.fillStyle = '#472114';
+  ctx.fillStyle = '#4a3446';
   ctx.fillRect(0, s - 14, s, 14);
 
   addGrain(ctx, s, s, 708, 14);
@@ -322,7 +331,7 @@ function createForestGrassCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(801);
 
-  ctx.fillStyle = '#364d2e';
+  ctx.fillStyle = '#4c7c3c';
   ctx.fillRect(0, 0, s, s);
 
   // Manchas de grama clara/escura e terra batida
@@ -330,12 +339,12 @@ function createForestGrassCanvas() {
     const isDirt = rand() < 0.25;
     ctx.fillStyle = isDirt
       ? `rgba(88, 66, 44, ${0.35 + rand() * 0.3})`
-      : `rgba(${44 + Math.floor(rand() * 34)}, ${72 + Math.floor(rand() * 34)}, ${34 + Math.floor(rand() * 20)}, 0.55)`;
+      : `rgba(${60 + Math.floor(rand() * 38)}, ${112 + Math.floor(rand() * 40)}, ${44 + Math.floor(rand() * 20)}, 0.55)`;
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 6 + rand() * 18, 6 + rand() * 18);
   }
 
   // Tufos pixelados de capim
-  ctx.fillStyle = '#4f6e3c';
+  ctx.fillStyle = '#82b450';
   for (let i = 0; i < 36; i++) {
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 2, 5);
   }
@@ -385,10 +394,18 @@ function createDesertSandCanvas() {
   ctx.fillStyle = '#d4b17b';
   ctx.fillRect(0, 0, s, s);
 
-  // Ondas suaves de areia
-  for (let y = 0; y < s; y += 16) {
-    ctx.fillStyle = y % 32 === 0 ? 'rgba(222, 194, 145, 0.35)' : 'rgba(156, 122, 74, 0.25)';
-    ctx.fillRect(0, y, s, 6);
+  // Ondulação irregular: arcos curtos espalhados, sem faixas retas
+  for (let i = 0; i < 46; i++) {
+    const x = Math.floor(rand() * s);
+    const y = Math.floor(rand() * s);
+    const length = 10 + Math.floor(rand() * 18);
+    for (let step = 0; step < length; step += 2) {
+      const dy = Math.round(Math.sin((step / length) * Math.PI) * 4);
+      ctx.fillStyle = 'rgba(244, 218, 168, 0.55)';
+      ctx.fillRect((x + step) % s, (y - dy + s) % s, 3, 2);
+      ctx.fillStyle = 'rgba(156, 118, 70, 0.3)';
+      ctx.fillRect((x + step) % s, (y - dy + 2 + s) % s, 3, 2);
+    }
   }
   for (let i = 0; i < 65; i++) {
     ctx.fillStyle = rand() > 0.5 ? 'rgba(130, 96, 52, 0.35)' : 'rgba(242, 222, 180, 0.32)';
@@ -475,11 +492,14 @@ function createIceFloorCanvas() {
   ctx.fillStyle = '#84cef0';
   ctx.fillRect(0, 0, s, s);
 
-  // Faixas brilhantes de reflexo no gelo
-  ctx.fillStyle = 'rgba(235, 248, 255, 0.42)';
-  for (let i = 0; i < 6; i++) {
+  // Reflexos irregulares no gelo, sem faixas retas
+  ctx.fillStyle = 'rgba(235, 248, 255, 0.24)';
+  for (let i = 0; i < 26; i++) {
     const x = Math.floor(rand() * s);
-    ctx.fillRect(x, 0, 10 + Math.floor(rand() * 14), s);
+    const y = Math.floor(rand() * s);
+    for (let part = 0; part < 4; part++) {
+      ctx.fillRect(x + part * 3, y - part * 4, 6 + Math.floor(rand() * 12), 3 + Math.floor(rand() * 5));
+    }
   }
   // Rachaduras sutis e manchas azul-profundo
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
@@ -534,12 +554,12 @@ function createTreeFoliageCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(915);
 
-  ctx.fillStyle = '#264d23';
+  ctx.fillStyle = '#2b7034';
   ctx.fillRect(0, 0, s, s);
 
   for (let i = 0; i < 90; i++) {
     const shade = Math.floor(rand() * 28) - 14;
-    ctx.fillStyle = `rgb(${38 + shade}, ${77 + shade}, ${35 + Math.floor(shade * 0.7)})`;
+    ctx.fillStyle = `rgb(${50 + shade}, ${128 + shade}, ${56 + Math.floor(shade * 0.7)})`;
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 4 + Math.floor(rand() * 8), 4 + Math.floor(rand() * 8));
   }
 

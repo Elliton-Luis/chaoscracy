@@ -7,10 +7,10 @@ Este documento registra como o visual retrô do Chaos Democracy foi feito. O ser
 O visual resulta da combinação de:
 
 1. Cena 3D em Three.js, com resolução interna reduzida.
-2. Antialiasing desligado no renderizador principal.
+2. Antialiasing ligado e `NeutralToneMapping`, que preserva as cores vivas.
 3. Ampliação do canvas com aparência pixelada.
 4. Texturas pequenas, geradas proceduralmente, com detalhes e granulação.
-5. Geometria simples, iluminação por faces e cores sóbrias.
+5. Geometria simples, iluminação por faces e um perfil de cores vivas por mapa.
 
 O jogo não usa um filtro de pós-processamento para simular PS1. O efeito vem principalmente da renderização em resolução menor, das texturas e dos próprios modelos.
 
@@ -20,20 +20,23 @@ Em `src/game.js`, o renderizador principal é criado com:
 
 ```js
 const renderer = new THREE.WebGLRenderer({
-  antialias: false,
+  antialias: true,
   powerPreference: 'high-performance',
 });
 renderer.shadowMap.enabled = false;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1;
 ```
 
-`antialias: false` desativa o antialiasing do renderizador: as bordas da geometria mantêm degraus visíveis. Não há pós-processamento pesado no renderizador principal. A prévia de personalização usa um renderizador separado com `antialias: true`; ela não é a referência para o visual da partida.
+O aspecto pixelado vem da escala de renderização e das texturas, não da falta de antialiasing. Não há pós-processamento no renderizador principal. A prévia de personalização usa um renderizador separado; ela não é a referência para o visual da partida.
 
 Os níveis em `src/config.js` definem a escala de renderização:
 
 | Qualidade | Escala | Aparência |
 |---|---:|---|
-| Baixa — padrão | `0.65` | Mais pixelada, referência deste documento |
-| Média | `1.0` | Mais nítida |
+| Ultra Leve | `0.55` | A mais pixelada e a mais rápida |
+| Baixa | `0.65` | Pixelada, estilo PS1 |
+| Média — padrão | `1.0` | Mais nítida |
 | Alta | `1.5` | Mais nítida em telas com densidade suficiente |
 
 Em `_applySettings`, em `src/game.js`, a qualidade baixa usa `renderer.setPixelRatio(0.65)` e depois `renderer.setSize(window.innerWidth, window.innerHeight)`. Assim, o canvas é exibido no tamanho da janela, mas seu buffer interno usa aproximadamente 65% das dimensões em pixels CSS. Por exemplo, uma janela de 1920 × 1080 pixels CSS produz aproximadamente **1248 × 702** pixels internos na qualidade baixa.
@@ -83,6 +86,10 @@ As texturas procedurais de fumaça e fogo são uma exceção: são canvases de *
 
 `src/world.js` monta boa parte dos cenários com caixas e rampas simples. Os materiais do ambiente usam `MeshLambertMaterial` com `flatShading: true`. Os personagens em `src/player.js` também são construídos principalmente com caixas e materiais de faces planas.
 
+Cada mapa tem um perfil em `src/map_visuals.js`: céu, névoa, luzes, direção do sol, cor de destaque (`accent`) e horizonte. O material `rust` é metal pintado neutro, tingido com o `accent`. Use o `accent` só em rotas e estruturas, para o jogador se destacar.
+
+As sombras do cenário são fixas. `src/ground_shadows.js` as desenha uma vez, com manchas e trilhas, em uma textura de 1024 × 1024 sobre o piso. `src/map_horizon.js` cria nuvens e silhuetas paradas. `src/player_shadows.js` desenha a sombra redonda de cada jogador.
+
 A iluminação do mapa combina uma luz hemisférica e duas direcionais. Além disso, `_bakeVertexLighting` em `src/world.js` grava cores nos vértices para criar um escurecimento próximo ao chão, um gradiente vertical e variação conforme a direção das faces. As sombras dinâmicas ficam desativadas. Uma névoa dependente do tamanho do mapa e um céu com gradiente completam a cena.
 
 Essas escolhas dão volume sem depender de sombras realistas, materiais complexos ou modelos de alta resolução. Cores, iluminação e névoa podem variar por mapa.
@@ -97,7 +104,7 @@ As armas são desenhadas em pixel art de **64 × 36 pixels** por `drawWeaponPixe
 
 Para reproduzir esta build em um protótipo:
 
-1. Use o Three.js com o renderizador principal sem antialiasing e sem sombras dinâmicas.
+1. Use o Three.js com `NeutralToneMapping` e sem sombras dinâmicas.
 2. Renderize com escala `0.65` em relação à janela e amplie o canvas com o CSS acima.
 3. Gere ou desenhe texturas pequenas; use `NearestFilter` na ampliação e mipmaps lineares na redução.
 4. Use modelos de baixa complexidade, materiais Lambert e `flatShading`.
@@ -109,7 +116,8 @@ Valide a aparência em diferentes janelas e navegadores: uma escala relativa de 
 ## Arquivos de referência
 
 - `src/game.js`: criação do renderizador, escala e configurações gráficas.
-- `src/config.js`: escalas dos presets e cores dos mapas.
+- `src/config.js`: escalas dos presets.
+- `src/map_visuals.js`: cores, luzes e horizonte de cada mapa.
 - `src/textures.js`: geração de texturas, pixel art e geometria das armas.
 - `src/odd_weapon_art.js`: pixel art das armas especiais.
 - `src/world.js`: materiais, repetição de texturas, iluminação, geometria e névoa.
