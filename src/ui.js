@@ -7,6 +7,10 @@ import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/p
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
 import { MenuSteps } from './menu_steps.js';
+import { normalizeTeamSettings } from './teams.js';
+import { describeTeamResult, groupByTeam, localTeamOf } from './team_view.js';
+import { appendLobbyTeams, appendTeamTable, paintTeamText, readTeamChoice, renderHudTeamScore, renderTeamMenu,
+  savedTeamChoice } from './team_screens.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -37,6 +41,10 @@ export class UI {
       menuStatus: document.getElementById('menu-status'),
       btnMenuBack: document.getElementById('btn-menu-back'),
       btnMenuNext: document.getElementById('btn-menu-next'),
+      teamColorField: document.getElementById('team-color-field'),
+      teamColorPreview: document.getElementById('team-color-preview'),
+      teamSoloNote: document.getElementById('team-solo-note'),
+      hudTeamScore: document.getElementById('hud-team-score'),
 
       settingsOverlay: document.getElementById('settings-overlay'),
       setSensitivity: document.getElementById('set-sensitivity'),
@@ -352,6 +360,8 @@ export class UI {
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
         roomMode: this.getRoomMode(),
         matchObjective: this.getMatchObjective(),
+        teamSize: readTeamChoice(this.el.menuScreen).size,
+        teamColor: readTeamChoice(this.el.menuScreen).colorId,
       };
       localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
     } catch {
@@ -607,7 +617,10 @@ export class UI {
     }
   }
 
-  _restoreMatchChoices({ roomMode, matchObjective }) {
+  _restoreMatchChoices({ roomMode, matchObjective, teamSize, teamColor }) {
+    const teams = savedTeamChoice({ teamSize, teamColor });
+    this._checkRadio('team-size', teams.size);
+    this._checkRadio('team-color', teams.colorId);
     this._checkRadio('room-mode', Object.hasOwn(ROOM_MODES, roomMode) ? roomMode : 'democracy');
     this._checkRadio('match-objective', Object.hasOwn(MATCH_OBJECTIVES, matchObjective) ? matchObjective : 'deathmatch');
   }
@@ -620,6 +633,9 @@ export class UI {
   _updateMatchSummaries() {
     this._setStepSummary('room', ROOM_MODES[this.getRoomMode()].label);
     this._setStepSummary('objective', MATCH_OBJECTIVES[this.getMatchObjective()].label);
+    const teamElements = { colorField: this.el.teamColorField, colorPreview: this.el.teamColorPreview,
+      soloNote: this.el.teamSoloNote };
+    this._setStepSummary('teams', renderTeamMenu(this.el.menuScreen, teamElements, this.getMatchObjective()));
   }
 
   _bindMenuSteps() {
@@ -633,7 +649,8 @@ export class UI {
       this._updateMatchSummaries();
       this._saveProfile();
     };
-    for (const radio of this.el.menuScreen.querySelectorAll('input[name="room-mode"], input[name="match-objective"]')) {
+    for (const radio of this.el.menuScreen.querySelectorAll(
+      'input[name="room-mode"], input[name="match-objective"], input[name="team-size"], input[name="team-color"]')) {
       radio.addEventListener('change', rememberChoice);
     }
     this._updateMatchSummaries();
@@ -872,6 +889,7 @@ export class UI {
         weaponId: this.selectedWeapon,
         mode: this.getRoomMode(),
         objective: this.getMatchObjective(),
+        teams: this.getTeamSettings(),
         matchMinutes: this.getMatchDurationMinutes(),
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       });
@@ -1093,6 +1111,16 @@ export class UI {
 
   getMatchObjective() {
     return this.el.menuScreen.querySelector('input[name="match-objective"]:checked').value;
+  }
+
+  getTeamSettings() {
+    return normalizeTeamSettings(this.getMatchObjective(), readTeamChoice(this.el.menuScreen));
+  }
+
+  // A sala e a tela final usam o estado fora da partida; o placar do topo, não.
+  updateTeams(teamState, localId, showScore = true) {
+    this.teamState = teamState ?? null;
+    renderHudTeamScore(this.el.hudTeamScore, showScore ? this.teamState : null, localId);
   }
 
   getChaosIntervalSeconds() {
@@ -1349,7 +1377,8 @@ export class UI {
     this.el.deathOverlay.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.lobbyOverlay?.classList.remove('hidden');
-    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
+    this._lobbyTitle = `${roomCode} · ${ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
+    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = this._lobbyTitle;
     if (matchMinutes != null) this.setMatchDurationMinutes(matchMinutes);
     if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.disabled = !isHost;
     if (this.el.btnLobbyStartVote) {
@@ -1374,39 +1403,48 @@ export class UI {
     }
     this.el.lobbyPlayersList.innerHTML = '';
 
-    for (const p of list) {
-      const app = p.appearance || DEFAULT_APPEARANCE;
-      const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
-
-      const row = document.createElement('div');
-      row.className = `lobby-player-row${p.id === localId ? ' is-local' : ''}`;
-
-      const icon = document.createElement('img');
-      icon.className = 'lobby-player-icon';
-      icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
-      icon.alt = p.name;
-
-      const name = document.createElement('strong');
-      name.textContent = p.name;
-
-      const tags = document.createElement('div');
-      tags.className = 'lobby-player-tags';
-      if (p.id === hostId) {
-        const b = document.createElement('span');
-        b.className = 'lobby-tag lobby-tag-host';
-        b.textContent = 'HOST';
-        tags.appendChild(b);
-      }
-      if (p.id === localId) {
-        const b = document.createElement('span');
-        b.className = 'lobby-tag lobby-tag-you';
-        b.textContent = 'VOCÊ';
-        tags.appendChild(b);
-      }
-
-      row.append(icon, name, tags);
-      this.el.lobbyPlayersList.appendChild(row);
+    const createRow = (p) => this._createLobbyRow(p, localId, hostId);
+    const teams = this.teamState;
+    if (!teams) {
+      for (const p of list) this.el.lobbyPlayersList.appendChild(createRow(p));
+      return;
     }
+    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${this._lobbyTitle} · ${teams.size} x ${teams.size}`;
+    appendLobbyTeams(this.el.lobbyPlayersList, groupByTeam(list, teams, localId), teams, createRow);
+  }
+
+  _createLobbyRow(p, localId, hostId) {
+    const app = p.appearance || DEFAULT_APPEARANCE;
+    const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+
+    const row = document.createElement('div');
+    row.className = `lobby-player-row${p.id === localId ? ' is-local' : ''}`;
+
+    const icon = document.createElement('img');
+    icon.className = 'lobby-player-icon';
+    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+    icon.alt = p.name;
+
+    const name = document.createElement('strong');
+    name.textContent = p.name;
+
+    const tags = document.createElement('div');
+    tags.className = 'lobby-player-tags';
+    if (p.id === hostId) {
+      const b = document.createElement('span');
+      b.className = 'lobby-tag lobby-tag-host';
+      b.textContent = 'HOST';
+      tags.appendChild(b);
+    }
+    if (p.id === localId) {
+      const b = document.createElement('span');
+      b.className = 'lobby-tag lobby-tag-you';
+      b.textContent = 'VOCÊ';
+      tags.appendChild(b);
+    }
+
+    row.append(icon, name, tags);
+    return row;
   }
 
   setMapVoteVisible(visible, allowClose = true) {
@@ -1777,7 +1815,7 @@ export class UI {
     el.classList.toggle('is-urgent', secs <= 15);
   }
 
-  showMatchEnd(rankings, localId, isHost, objective = 'deathmatch', winnerId = null) {
+  showMatchEnd(rankings, localId, isHost, objective = 'deathmatch', winnerId = null, teamResult = null) {
     if (!this.el.matchEndOverlay) return;
     this.el.pauseOverlay?.classList.add('hidden');
     this.el.deathOverlay?.classList.add('hidden');
@@ -1812,10 +1850,13 @@ export class UI {
           ? `🤝 Empate! (${scoreLabel(top)})`
           : `🏆 Vencedor: ${top.name} (${scoreLabel(top)})`;
     }
+    const teams = teamResult && this.teamState;
+    if (teams && this.el.matchEndWinner) this.el.matchEndWinner.textContent = describeTeamResult(teams, teamResult);
 
     if (this.el.matchEndBody) {
       this.el.matchEndBody.innerHTML = '';
-      list.forEach((p, idx) => {
+      const createRow = (p) => {
+        const idx = list.indexOf(p);
         const tr = document.createElement('tr');
         if (p.id === localId) tr.className = 'local-row';
         const tdRank = document.createElement('td');
@@ -1835,8 +1876,10 @@ export class UI {
           tr.append(tdFlag);
         }
         tr.append(tdKills, tdDmg, tdDeaths);
-        this.el.matchEndBody.appendChild(tr);
-      });
+        return tr;
+      };
+      if (teams) this._appendMatchEndTeams(list, teamResult, localId, column ? 6 : 5, createRow);
+      else for (const p of list) this.el.matchEndBody.appendChild(createRow(p));
     }
 
     if (this.el.btnMatchRematch) {
@@ -1848,6 +1891,13 @@ export class UI {
         ? `${reason} Clique em Jogar Novamente para votar o próximo mapa.`
         : `${reason} Aguardando o Host iniciar a próxima partida...`;
     }
+  }
+
+  _appendMatchEndTeams(list, teamResult, localId, columnCount, createRow) {
+    const groups = groupByTeam(list, this.teamState, localId)
+      .map((group) => ({ ...group, points: teamResult.points[group.team] }));
+    groups.sort((a, b) => Number(b.team === teamResult.winnerTeam) - Number(a.team === teamResult.winnerTeam));
+    appendTeamTable(this.el.matchEndBody, list, groups, this.teamState, columnCount, createRow);
   }
 
   hideMatchEnd() {
@@ -2127,13 +2177,15 @@ export class UI {
     }, 5500);
   }
 
-  addKillFeed(killerName, victimName, isHead = false, weaponName = '', fellIntoVoid = false) {
+  addKillFeed(killerName, victimName, isHead = false, weaponName = '', fellIntoVoid = false, teamIds = {}) {
     this._killFeedToggle = !this._killFeedToggle;
     const item = document.createElement('div');
     item.className = `kill-item ${this._killFeedToggle ? 'kill-blue' : 'kill-red'}`;
 
+    if (this.teamState) item.classList.add('kill-team');
     if (fellIntoVoid) {
       item.textContent = `${victimName} caiu no vazio`;
+      paintTeamText(item, this.teamState, teamIds.victim);
       this.el.killFeed.prepend(item);
       setTimeout(() => item.remove(), 5500);
       return;
@@ -2148,6 +2200,8 @@ export class UI {
 
     const victimSpan = document.createElement('span');
     victimSpan.textContent = victimName;
+    paintTeamText(killerSpan, this.teamState, teamIds.killer);
+    paintTeamText(victimSpan, this.teamState, teamIds.victim);
 
     item.append(killerSpan, wepSpan);
     if (isHead) {
@@ -2168,20 +2222,21 @@ export class UI {
     this.el.scoreboard.classList.toggle('hidden', !visible);
   }
 
-  updateFlagHud(state, carrier, localId) {
+  updateFlagHud(state, carrier, localId, teamState = null) {
     this.el.flagHud.classList.toggle('hidden', !state);
     if (!state) return;
-    const score = state.scores.find(([id]) => id === localId)?.[1] ?? 0;
+    const team = localTeamOf(teamState, localId);
+    const score = teamState ? teamState.points[team] ?? 0 : state.scores.find(([id]) => id === localId)?.[1] ?? 0;
     const status = carrier?.id === localId ? 'Você carrega a bandeira +1/s'
       : carrier ? `${carrier.name} carrega a bandeira` : state.dropped ? 'Bandeira no chão' : 'Bandeira no topo da torre';
     const text = `🚩 ${status} · ${score} pts`;
     if (this.el.flagHud.textContent !== text) this.el.flagHud.textContent = text;
   }
 
-  updateObjectiveHud(state, players, localId) {
+  updateObjectiveHud(state, players, localId, teamState = null) {
     this.el.flagHud.classList.toggle('hidden', !state);
     if (!state) return;
-    const text = describeObjectiveStatus(state, players, localId);
+    const text = describeObjectiveStatus(state, players, localId, teamState);
     if (this.el.flagHud.textContent !== text) this.el.flagHud.textContent = text;
   }
 
@@ -2199,7 +2254,7 @@ export class UI {
       damageDealt: p.damageDealt || 0, flagPoints: scores.get(p.id) ?? 0, objectiveScore: scores.get(p.id) ?? 0 })), objective);
     this.el.scoreboardBody.innerHTML = '';
 
-    for (const p of sorted) {
+    const createRow = (p) => {
       const tr = document.createElement('tr');
       if (p.id === localId) tr.className = 'local-row';
 
@@ -2222,8 +2277,14 @@ export class UI {
         tr.append(tdFlag);
       }
       tr.append(tdKills, tdDamage, tdDeaths);
-      this.el.scoreboardBody.appendChild(tr);
+      return tr;
+    };
+    if (!this.teamState) {
+      for (const p of sorted) this.el.scoreboardBody.appendChild(createRow(p));
+      return;
     }
+    const groups = groupByTeam(sorted, this.teamState, localId);
+    appendTeamTable(this.el.scoreboardBody, sorted, groups, this.teamState, column ? 5 : 4, createRow);
   }
 
   updateOnlinePlayers(players, localId) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { teamColor } from './team_view.js';
 import { ZONE_RADIUS } from './zone_round.js';
 
 const COLOR_FREE = 0xffffff;
@@ -12,9 +13,11 @@ const COLUMN_OPACITY = 0.16;
 const NEXT_OPACITY = 0.08;
 const DIAMOND_RADIUS = 0.45;
 const DIAMOND_HEIGHT = 4.5;
+const CONTESTED_BLINK_MS = 250;
 
-function zoneColor({ contested, holderId }, localId) {
+function zoneColor({ contested, holderId, holderTeam }, localId, teamState) {
   if (contested) return COLOR_CONTESTED;
+  if (teamState) return holderTeam === null ? COLOR_FREE : teamColor(teamState, holderTeam).hex;
   if (holderId === null) return COLOR_FREE;
   return holderId === localId ? COLOR_MINE : COLOR_OTHER;
 }
@@ -47,14 +50,18 @@ export class ZoneMarker {
     return mesh;
   }
 
-  update(state, localId) {
+  update(state, localId, teamState = null, now = 0) {
     const zone = state?.zone;
     this._place(this.ring, zone);
     this._place(this.column, zone);
     this._place(this.diamond, zone);
     this._place(this.nextColumn, zone && state.next);
     if (!zone) return;
-    const color = zoneColor(state, localId);
+    // Só com times: o amarelo parado se confunde com o time Âmbar.
+    if (teamState && state.contested && Math.floor(now / CONTESTED_BLINK_MS) % 2) {
+      this.column.visible = this.diamond.visible = false;
+    }
+    const color = zoneColor(state, localId, teamState);
     this.ring.material.color.setHex(color);
     this.column.material.color.setHex(color);
     this.diamond.material.color.setHex(color);

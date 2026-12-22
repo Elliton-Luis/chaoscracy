@@ -56,8 +56,15 @@
             <small data-step-summary="objective">Mata-mata</small>
           </span>
         </button>
-        <button type="button" role="tab" id="menu-tab-character" class="menu-step" data-menu-step="character" aria-controls="menu-panel-character" aria-selected="false">
+        <button type="button" role="tab" id="menu-tab-teams" class="menu-step" data-menu-step="teams" aria-controls="menu-panel-teams" aria-selected="false">
           <span class="menu-step-number">3</span>
+          <span class="menu-step-text">
+            <strong>Times</strong>
+            <small data-step-summary="teams">Individual</small>
+          </span>
+        </button>
+        <button type="button" role="tab" id="menu-tab-character" class="menu-step" data-menu-step="character" aria-controls="menu-panel-character" aria-selected="false">
+          <span class="menu-step-number">4</span>
           <span class="menu-step-text">
             <strong>Personagem</strong>
             <small data-step-summary="character">AK-47</small>
@@ -119,6 +126,69 @@
                 <strong>Zona Móvel</strong><small>Domine a zona que muda de lugar</small>
               </label>
             </div>
+          </fieldset>
+        </section>
+
+        <section id="menu-panel-teams" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-teams" data-menu-panel="teams">
+          <fieldset class="mode-picker">
+            <legend>Times</legend>
+            <div id="team-size-options" class="mode-options team-size-options">
+              <label class="mode-card">
+                <input type="radio" name="team-size" value="0" checked />
+                <strong>Todos contra todos</strong><small>Cada um por si</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="team-size" value="2" />
+                <strong>2 x 2</strong><small>Até 4 jogadores</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="team-size" value="3" />
+                <strong>3 x 3</strong><small>Até 6 jogadores</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="team-size" value="4" />
+                <strong>4 x 4</strong><small>Até 8 jogadores</small>
+              </label>
+            </div>
+          </fieldset>
+          <p id="team-solo-note" class="team-solo-note hidden">Este modo é individual.</p>
+          <fieldset id="team-color-field" class="team-color-field hidden">
+            <legend>Cor do seu time</legend>
+            <div id="team-color-options" class="team-color-options">
+              <label class="team-swatch" title="Vermelho">
+                <input type="radio" name="team-color" value="red" aria-label="Vermelho" />
+                <span style="--swatch: #ee2b2b"></span>
+              </label>
+              <label class="team-swatch" title="Âmbar">
+                <input type="radio" name="team-color" value="amber" aria-label="Âmbar" />
+                <span style="--swatch: #eebd2b"></span>
+              </label>
+              <label class="team-swatch" title="Lima">
+                <input type="radio" name="team-color" value="lime" aria-label="Lima" />
+                <span style="--swatch: #8cee2b"></span>
+              </label>
+              <label class="team-swatch" title="Verde">
+                <input type="radio" name="team-color" value="green" aria-label="Verde" />
+                <span style="--swatch: #2bee5c"></span>
+              </label>
+              <label class="team-swatch" title="Ciano">
+                <input type="radio" name="team-color" value="cyan" aria-label="Ciano" />
+                <span style="--swatch: #2beeee"></span>
+              </label>
+              <label class="team-swatch" title="Azul">
+                <input type="radio" name="team-color" value="blue" aria-label="Azul" checked />
+                <span style="--swatch: #2b5cee"></span>
+              </label>
+              <label class="team-swatch" title="Roxo">
+                <input type="radio" name="team-color" value="purple" aria-label="Roxo" />
+                <span style="--swatch: #8c2bee"></span>
+              </label>
+              <label class="team-swatch" title="Rosa">
+                <input type="radio" name="team-color" value="pink" aria-label="Rosa" />
+                <span style="--swatch: #ee2bbd"></span>
+              </label>
+            </div>
+            <strong id="team-color-preview" class="team-color-preview">Azul x Âmbar</strong>
           </fieldset>
         </section>
 
@@ -465,6 +535,10 @@
       <div id="hud-match-timer" class="match-timer hidden">05:00</div>
       <div id="hud-online-heads" class="online-heads"></div>
       <span id="hud-online-count" class="online-count">1 ONLINE</span>
+      <div id="hud-team-score" class="hud-team-score hidden">
+        <span data-team-score="0"></span>
+        <span data-team-score="1"></span>
+      </div>
     </div>
 
     <div id="hud-on-fire" class="hud-on-fire hidden">🔥 ON FIRE · <strong id="hud-on-fire-name"></strong></div>

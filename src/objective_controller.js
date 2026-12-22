@@ -176,7 +176,8 @@ export class ObjectiveController {
 
   updateHud() {
     const { game } = this;
-    game.ui.updateObjectiveHud(this.zone.hudState(game.objectiveState), game.players, game.localPlayer?.id);
+    const state = this.zone.hudState(game.objectiveState);
+    game.ui.updateObjectiveHud(state, game.players, game.localPlayer?.id, game.teamState);
   }
 
   updateLeaderMarker() {

@@ -1,5 +1,6 @@
 import { WEAPONS } from './config.js';
 import { gunGameWeaponAt, GUN_GAME_WEAPONS } from './gun_game.js';
+import { localTeamOf, teamName } from './team_view.js';
 
 export const MATCH_OBJECTIVES = {
   deathmatch: { label: 'Mata-mata', scoreLabel: '' },
@@ -25,24 +26,32 @@ export function rankMatchPlayers(entries, objective) {
     b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
 }
 
-function describeZoneStatus(state, players, localId, score) {
+function describeZoneHolder({ holderId, holderTeam, contested }, players, teamState) {
+  if (contested) return 'Zona disputada';
+  if (teamState && holderTeam !== null) return `Time ${teamName(teamState, holderTeam)} domina`;
+  if (!teamState && holderId !== null) return `${players.get(holderId)?.name ?? 'Jogador'} domina`;
+  return 'Zona livre';
+}
+
+function describeZoneStatus(state, players, localId, score, teamState) {
   const seconds = Math.ceil(state.movesInMs / 1000);
-  const { zone, holderId, contested } = state;
+  const { zone, holderId, holderTeam } = state;
   if (!zone) return `📍 Zona em ${seconds} s`;
-  const tail = `muda em ${seconds} s · ${score} pts`;
-  if (holderId !== null && holderId === localId) return `📍 Você domina · ${tail}`;
-  let status = 'Zona livre';
-  if (contested) status = 'Zona disputada';
-  else if (holderId !== null) status = `${players.get(holderId)?.name ?? 'Jogador'} domina`;
+  const localTeam = localTeamOf(teamState, localId);
+  const points = teamState ? teamState.points[localTeam] ?? 0 : score;
+  const tail = `muda em ${seconds} s · ${points} pts`;
+  if (teamState && holderTeam !== null && holderTeam === localTeam) return `📍 Seu time domina · ${tail}`;
+  if (!teamState && holderId !== null && holderId === localId) return `📍 Você domina · ${tail}`;
+  const status = describeZoneHolder(state, players, teamState);
   const local = players.get(localId);
   const distance = local ? `${Math.round(Math.hypot(local.x - zone.x, local.z - zone.z))} m · ` : '';
   return `📍 ${status} · ${distance}${tail}`;
 }
 
-export function describeObjectiveStatus(state, players, localId) {
+export function describeObjectiveStatus(state, players, localId, teamState = null) {
   const scores = new Map(state.scores);
   const score = scores.get(localId) ?? 0;
-  if (state.objective === 'zone') return describeZoneStatus(state, players, localId, score);
+  if (state.objective === 'zone') return describeZoneStatus(state, players, localId, score, teamState);
   if (state.objective === 'gungame') {
     const position = Math.min(score + 1, GUN_GAME_WEAPONS.length);
     return `🔫 Arma ${position}/${GUN_GAME_WEAPONS.length} · ${WEAPONS[gunGameWeaponAt(score)].name}`;

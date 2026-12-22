@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { LeaderMarker } from './leader_marker.js';
 import { ZoneMarker } from './zone_marker.js';
+import { TeamMarkers } from './team_markers.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
@@ -916,10 +917,16 @@ export class World {
     this.leaderMarker.update(leader, now);
   }
 
-  updateZoneMarker(state, localId) {
+  updateZoneMarker(state, localId, teamState, now) {
     if (!state?.zone && !this.zoneMarker) return;
     this.zoneMarker ??= new ZoneMarker(this.group);
-    this.zoneMarker.update(state, localId);
+    this.zoneMarker.update(state, localId, teamState, now);
+  }
+
+  updateTeamMarkers(players, localPlayer, teamState) {
+    if (!teamState && !this.teamMarkers) return;
+    this.teamMarkers ??= new TeamMarkers(this.group);
+    this.teamMarkers.update(players, localPlayer, teamState);
   }
 
   addBulletHole(point, normal, lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
@@ -2013,6 +2020,7 @@ export class World {
     this.setHurricane(false);
     this.scene.remove(this.group);
     this.playerShadows.dispose();
+    this.teamMarkers?.dispose();
     const geometries = new Set();
     const materials = new Set(Object.values(this.materials));
     this.group.traverse((obj) => {

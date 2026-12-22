@@ -65,6 +65,16 @@ A **Carabina Relâmpago** encadeia o tiro em até dois alvos próximos. A **Pist
 
 As arenas foram ampliadas com cobertura nas bordas. **Fundição Celeste** e **Cidadela Suspensa** têm torres de 24 metros, rampas, bases flutuantes e percursos de parkour; a Cidadela também tem uma ponte entre as torres.
 
+## Times
+
+Em **Mata-mata**, **CTF** e **Zona Móvel**, o host pode escolher o passo **Times** no menu. **Gun Game** e **Caça ao Líder** são individuais.
+
+- **Tamanho:** 2 x 2, 3 x 3 ou 4 x 4. A sala aceita até o dobro do tamanho e começa com qualquer número de jogadores.
+- **Distribuição:** quem entra vai para o time com menos jogadores. No empate, vai para o time com menos pontos e, depois, para o primeiro. Se a diferença chega a 2, o último que entrou no time maior muda de time (na partida, quando renasce).
+- **Pontos:** são do time e ficam nele se o jogador sai ou muda. No Mata-mata, cada rival eliminado dá 1 ponto. No CTF, cada segundo de posse dá 1 ponto. Na Zona Móvel, o time que está sozinho na zona ganha 1 ponto por segundo. Aliados não se ferem.
+- **Desempate:** com pontos iguais, vence o time que tinha menos jogadores quando faltava 1 minuto. Sem essa diferença, ou com um time vazio, é empate.
+- **Cores:** o host escolhe entre 8 cores, e o outro time recebe a cor oposta (Vermelho e Ciano, Âmbar e Azul, Lima e Roxo, Verde e Rosa). Aliados têm um losango visível através das paredes; rivais têm um triângulo invertido, escondido por elas.
+
 ## Decisões Técnicas
 
 - **Estética retrô via assets, não pós-processamento:** Texturas industriais 128×128 geradas proceduralmente em `src/textures.js` com `NearestFilter` na ampliação e mipmaps para distância, materiais `MeshLambertMaterial` compartilhados e ausência de sombras dinâmicas ou filtros pesados.

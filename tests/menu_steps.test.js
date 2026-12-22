@@ -5,7 +5,7 @@ import { createFakeDocument, createStorage, installGlobals, isVisible, mountMenu
 // Import dinâmico: sem o módulo, só os testes de MenuSteps falham.
 const stepsModule = await import('../src/menu_steps.js').catch((error) => ({ loadError: error }));
 
-const STEPS = ['room', 'objective', 'character'];
+const STEPS = ['room', 'objective', 'teams', 'character'];
 const APPEARANCE_KEYS = ['appearance', 'name', 'skinId', 'weaponId'];
 
 const visiblePanels = (menu) => STEPS.filter((id) => isVisible(menu.panel(id)));
@@ -17,7 +17,7 @@ const checkedRoom = (menu) => menu.document.querySelector('input[name="room-mode
 test('T-05 comp. 1: ao abrir, o passo é a sala e só o painel dela aparece', (t) => {
   const menu = mountMenu(t);
   assert.deepEqual(visiblePanels(menu), ['room']);
-  assert.deepEqual(['objective', 'character'].map((id) => menu.panel(id).classList.contains('hidden')), [true, true]);
+  assert.deepEqual(['objective', 'teams', 'character'].map((id) => menu.panel(id).classList.contains('hidden')), [true, true, true]);
 });
 
 test('T-05 comp. 1: as abas estão em #menu-steps, na ordem dos passos', (t) => {
@@ -30,7 +30,7 @@ test('T-05 comp. 2: o clique na aba vai direto a ela; Próximo e Voltar andam um
   menu.tab('character').click();
   assert.deepEqual(visiblePanels(menu), ['character']);
   menu.$('#btn-menu-back').click();
-  assert.deepEqual(visiblePanels(menu), ['objective']);
+  assert.deepEqual(visiblePanels(menu), ['teams']);
   menu.tab('room').click();
   menu.$('#btn-menu-next').click();
   assert.deepEqual(visiblePanels(menu), ['objective']);
@@ -41,6 +41,7 @@ test('T-05 comp. 3: Voltar some no primeiro passo; Próximo some no último e Cr
   for (const [step, expected] of [
     ['room', { back: false, next: true, create: false }],
     ['objective', { back: true, next: true, create: false }],
+    ['teams', { back: true, next: true, create: false }],
     ['character', { back: true, next: false, create: true }],
   ]) {
     await t.test(step, () => {
@@ -55,10 +56,11 @@ test('T-05 comp. 3: Voltar some no primeiro passo; Próximo some no último e Cr
 test('T-05 comp. 4: a aba atual é active e selecionada; as anteriores são done', async (t) => {
   const menu = mountMenu(t);
   for (const [step, active, done, aria] of [
-    ['room', ['room'], [], ['true', 'false', 'false']],
-    ['objective', ['objective'], ['room'], ['false', 'true', 'false']],
-    ['character', ['character'], ['room', 'objective'], ['false', 'false', 'true']],
-    ['room', ['room'], [], ['true', 'false', 'false']],
+    ['room', ['room'], [], ['true', 'false', 'false', 'false']],
+    ['objective', ['objective'], ['room'], ['false', 'true', 'false', 'false']],
+    ['teams', ['teams'], ['room', 'objective'], ['false', 'false', 'true', 'false']],
+    ['character', ['character'], ['room', 'objective', 'teams'], ['false', 'false', 'false', 'true']],
+    ['room', ['room'], [], ['true', 'false', 'false', 'false']],
   ]) {
     await t.test(step, () => {
       menu.tab(step).click();
@@ -77,13 +79,14 @@ test('T-05 comp. 5: as setas na aba mudam de passo e levam o foco; nas pontas na
   };
   press('ArrowLeft', 'room');
   press('ArrowRight', 'objective');
+  press('ArrowRight', 'teams');
   press('ArrowRight', 'character');
   press('ArrowRight', 'character');
-  press('ArrowLeft', 'objective');
+  press('ArrowLeft', 'teams');
 });
 
 test('T-05 comp. 5: se o clique esconde Próximo ou Voltar, o foco vai para a aba atual', async (t) => {
-  for (const [from, button, to] of [['objective', '#btn-menu-next', 'character'], ['objective', '#btn-menu-back', 'room']]) {
+  for (const [from, button, to] of [['teams', '#btn-menu-next', 'character'], ['objective', '#btn-menu-back', 'room']]) {
     await t.test(button, (sub) => {
       const menu = mountMenu(sub);
       menu.tab(from).click();
@@ -236,7 +239,7 @@ test('T-05 comp. 12: criar sala envia os mesmos campos de hoje, com as escolhas'
   assert.equal(menu.calls.create.length, 1);
   const sent = menu.calls.create[0];
   assert.deepEqual(Object.keys(sent).sort(),
-    ['appearance', 'chaosIntervalSeconds', 'matchMinutes', 'mode', 'name', 'objective', 'skinId', 'weaponId']);
+    ['appearance', 'chaosIntervalSeconds', 'matchMinutes', 'mode', 'name', 'objective', 'skinId', 'teams', 'weaponId']);
   assert.deepEqual([sent.name, sent.mode, sent.objective, sent.weaponId, sent.matchMinutes, sent.chaosIntervalSeconds],
     ['Ana', 'chaos', 'gungame', 'ak47', 5, 60]);
 });

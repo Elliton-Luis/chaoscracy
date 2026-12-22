@@ -27,6 +27,7 @@ export class TeamController {
   apply(state) {
     this.game.teamState = state ?? null;
     for (const player of this.game.players?.values() ?? []) this.applyTo(player);
+    this.game._syncTeamViews?.();
   }
 
   applyTo(player) {

@@ -41,7 +41,7 @@ export class ZoneObjective {
     const { game } = this;
     const state = game.objectiveState;
     if (state?.objective !== 'zone') return;
-    game.world.updateZoneMarker?.(state, game.localPlayer?.id);
+    game.world.updateZoneMarker?.(state, game.localPlayer?.id, game.teamState, game._gameTimeMs);
     if (Math.ceil(this._remainingMs() / 1000) !== this.shownSeconds) this.controller.updateHud();
   }
 

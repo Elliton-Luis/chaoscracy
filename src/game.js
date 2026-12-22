@@ -12,6 +12,7 @@ import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } fr
 import { ObjectiveController } from './objective_controller.js';
 import { TeamController } from './team_controller.js';
 import { areAllies } from './teams.js';
+import { teamName } from './team_view.js';
 import { adjustChaosMovement, modifyChaosDamage } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
@@ -26,6 +27,7 @@ import { StateInterpolator, SyncScheduler } from './network/sync.js';
 import { CHAOS_RULES, DEFAULT_CHAOS_INTERVAL_SECONDS, getChaosEffects, normalizeChaosIntervalSeconds, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound, TEST_RULE_IDS } from './rule_vote.js';
 
 const INFINITE_THROW_INTERVAL = 0.35;
+const TEAM_NOTICE_MS = 4000;
 
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
@@ -722,7 +724,7 @@ export class Game {
       });
       this.ui.setMenuBusy(false, '');
       this.ui.showLobby(roomCode, true, this._roomMode, this._matchDurationMin, this._matchObjective);
-      this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), peerId, this._hostId);
+      this._showLobbyPlayers();
     } catch (err) {
       this.ui.setMenuBusy(false, `Não foi possível criar sala: ${err.message || err.type}`, true);
     }
@@ -765,7 +767,7 @@ export class Game {
       });
       this.ui.setMenuBusy(false, '');
       this.ui.showLobby(roomCode, false, this._roomMode);
-      this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), peerId, this._hostId);
+      this._showLobbyPlayers();
       this.net.broadcastEvent({
         type: MSG.HELLO,
         id: peerId,
@@ -794,12 +796,18 @@ export class Game {
       votes: Object.fromEntries(this._mapVotes.entries()),
       remaining: this._mapVoteTimer,
     };
-    this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
+    this._showLobbyPlayers();
     if (this._roomMode === 'democracy') {
       for (const peerId of this.net.connections.keys()) {
         this.net.sendEvent(peerId, { ...payload, votes: this._privateMapVotes(peerId), totalVotes: this._mapVotes.size });
       }
     } else this.net.broadcastEvent(payload);
+  }
+
+  _showLobbyPlayers() {
+    const localId = this._localPendingInfo?.localId;
+    this.ui.updateTeams?.(this.teamState, localId, Boolean(this.inMatch));
+    this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), localId, this._hostId);
   }
 
   _hostStartLobbyVote() {
@@ -861,6 +869,8 @@ export class Game {
     this.ui.setNetworkStatus(
       wasRandom ? `Aleatório sorteou: ${mapName}` : `Mapa selecionado: ${mapName}`
     );
+    // Depois do nome do mapa: o aviso de troca de time vale mais.
+    this._syncTeamViews();
   }
 
   _enterMatch({ localId, playerName, skinId, appearance, weaponId, roomCode, spawnIndex }) {
@@ -868,6 +878,7 @@ export class Game {
     this.inMatch = true;
     this._resetRuleRound();
     this._gameTimeMs = 0;
+    this._teamNoticeUntil = 0;
     this._nextSpawnSlot = 1;
     this._hostLastShotTime.clear();
     this._hostAmmo.clear();
@@ -1271,9 +1282,7 @@ export class Game {
     this._refreshScoreboard();
 
     const mapName = this.mapData?.name || mapId;
-    this.ui.setNetworkStatus(
-      wasRandom ? `Aleatório sorteou: ${mapName}` : `Mapa alterado: ${mapName}`
-    );
+    this._setPassiveStatus(wasRandom ? `Aleatório sorteou: ${mapName}` : `Mapa alterado: ${mapName}`);
     this.input.requestPointerLock();
   }
 
@@ -1448,7 +1457,7 @@ export class Game {
     const state = this.flagState;
     const carrier = state?.carrierId ? this.players.get(state.carrierId) : null;
     this.world.setFlagPose(state, carrier, this.localPlayer?.id, this._gameTimeMs);
-    this.ui.updateFlagHud(state, carrier, this.localPlayer?.id);
+    this.ui.updateFlagHud(state, carrier, this.localPlayer?.id, this.teamState);
   }
 
   _dropFlag(player) {
@@ -1468,7 +1477,8 @@ export class Game {
     this.ui.updateMatchTimer(0, true);
     this.input.setActive(false);
     if (document.pointerLockElement) document.exitPointerLock();
-    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost, this._matchObjective, winnerId);
+    this.ui.updateTeams?.(this.teamState, this.localPlayer?.id);
+    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost, this._matchObjective, winnerId, teamResult);
   }
 
   _hostRematchToMapVote() {
@@ -1506,6 +1516,7 @@ export class Game {
     }
     this.objective.hideMarkers();
     this._clearPlayers();
+    this._syncTeamViews();
     this._hostStartLobbyVote();
   }
 
@@ -2052,7 +2063,7 @@ export class Game {
         }
         if (this._lobbyPhase === 'waiting') {
           this.ui.showLobby(this._roomCode, false, this._roomMode, this._matchDurationMin, this._matchObjective);
-          this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
+          this._showLobbyPlayers();
         } else if (this._lobbyPhase === 'voting') {
           this.ui.hideLobby();
           this.ui.hideMatchEnd();
@@ -2085,6 +2096,7 @@ export class Game {
         }
         this.objective.hideMarkers();
         this._clearPlayers();
+        this._syncTeamViews();
         this._lobbyPhase = 'voting';
         this.ui.hideLobby();
         this.ui.hideMatchEnd();
@@ -2332,7 +2344,7 @@ export class Game {
       case MSG.PONG: {
         this._lastPingMs = Math.round(performance.now() - msg.t);
         const label = this.isHost ? 'Adversário conectado' : 'Conectado ao host';
-        this.ui.setNetworkStatus(`${label} · ${this._lastPingMs} ms`);
+        this._setPassiveStatus(`${label} · ${this._lastPingMs} ms`);
         break;
       }
     }
@@ -3448,7 +3460,8 @@ export class Game {
     const weaponName = fellIntoVoid ? '' : msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
     const monsterName = msg.cause === 'hunter' ? HUNTER_NAME : msg.cause === 'crystal_boss' ? CRYSTAL_BOSS_NAME : null;
     const killerName = attacker?.name || monsterName || 'Jogador';
-    this.ui.addKillFeed(killerName, victim.name, Boolean(msg.isHead), weaponName, fellIntoVoid);
+    this.ui.addKillFeed(killerName, victim.name, Boolean(msg.isHead), weaponName, fellIntoVoid,
+      { killer: attacker?.teamId, victim: victim.teamId });
     this._refreshScoreboard();
 
     if (victim.id === this.localPlayer?.id) {
@@ -3502,7 +3515,37 @@ export class Game {
     this.objective.equip(player);
   }
 
+  // Todo quadro: os marcadores seguem os jogadores; o resto só se refaz quando o time muda.
+  _syncTeamViews() {
+    const teamState = this.inMatch ? this.teamState ?? null : null;
+    const localTeam = this.inMatch ? this.localPlayer?.teamId ?? null : null;
+    this.world?.updateTeamMarkers?.(this.players, this._isTestMode ? null : this.localPlayer, teamState);
+    this._announceTeamChange(localTeam);
+    if (teamState === (this._shownTeamState ?? null) && localTeam === (this._shownLocalTeam ?? null)) return;
+    this._shownTeamState = teamState;
+    this._shownLocalTeam = localTeam;
+    this._refreshScoreboard();
+    if (this.objectiveState) this.objective.updateHud();
+    if (this.flagState) this._updateFlagDisplay();
+  }
+
+  // O aviso de troca de time usa o mesmo lugar: ping e nome do mapa esperam ele acabar.
+  _setPassiveStatus(text) {
+    if (!(this._gameTimeMs < this._teamNoticeUntil)) this.ui.setNetworkStatus(text);
+  }
+
+  _announceTeamChange(localTeam) {
+    if (!this.teamState) this._announcedTeam = null;
+    if (!this.teamState || localTeam === null) return;
+    if ((this._announcedTeam ?? localTeam) !== localTeam) {
+      this.ui.setNetworkStatus(`Você mudou para o time ${teamName(this.teamState, localTeam)}`);
+      this._teamNoticeUntil = this._gameTimeMs + TEAM_NOTICE_MS;
+    }
+    this._announcedTeam = localTeam;
+  }
+
   _refreshScoreboard() {
+    this.ui.updateTeams?.(this.teamState, this.localPlayer?.id, Boolean(this.inMatch));
     this.ui.updateScoreboard(this.players.values(), this.localPlayer?.id, this.flagState?.scores, this.objectiveState);
   }
 
@@ -3530,6 +3573,7 @@ export class Game {
           }
         }
         if (this._matchEnded) {
+          this._syncTeamViews();
           this.renderer.render(this.scene, this.camera);
 
       // Auto-FPS (Resolução Dinâmica): reduz escala suavemente se cair abaixo de 45 FPS e restaura acima de 56 FPS
@@ -3619,6 +3663,7 @@ export class Game {
         this.world.skyDome.updateMatrix();
       }
       this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
+      this._syncTeamViews();
       this.renderer.render(this.scene, this.camera);
 
       // Auto-FPS (Resolução Dinâmica): reduz escala suavemente se cair abaixo de 45 FPS e restaura acima de 56 FPS
@@ -5466,9 +5511,11 @@ export class Game {
           const inSight =
             hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, headY, p.z, colliders) ||
             hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, chestY, p.z, colliders);
+          p.inSight = inSight;
           if (p.nameTag) p.nameTag.visible = inSight;
           if (p.spotMarker) {
-            p.spotMarker.visible = inSight;
+            // Em partida de times, só o marcador do time vale.
+            p.spotMarker.visible = inSight && p.teamId == null;
             if (inSight) {
               const dist = Math.hypot(p.x - camPos.x, headY - camPos.y, p.z - camPos.z);
               const parentScale = Math.max(0.35, p.meshGroup?.scale.y || 1);
