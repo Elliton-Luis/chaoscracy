@@ -50,7 +50,9 @@ test('T-05 comp. 3: Voltar some no primeiro passo; Próximo some no último e Cr
         create: isVisible(menu.$('#btn-create')) }, expected);
     });
   }
-  assert.ok(menu.panel('character').contains(menu.$('#btn-create')), '#btn-create fica no painel do último passo');
+  // T-10 comp. 2: "Criar Sala" ocupa o lugar de "Próximo" na coluna de teclas.
+  assert.equal(menu.$('#btn-create').closest('[data-menu-panel]'), null, '#btn-create fica fora dos painéis');
+  assert.equal(menu.$('#btn-create').parentElement, menu.$('#btn-menu-next').parentElement, 'mesma coluna de Próximo');
 });
 
 test('T-05 comp. 4: a aba atual é active e selecionada; as anteriores são done', async (t) => {
@@ -92,6 +94,7 @@ test('T-05 comp. 5: se o clique esconde Próximo ou Voltar, o foco vai para a ab
       menu.tab(from).click();
       menu.$(button).focus();
       menu.$(button).click();
+      assert.equal(isVisible(menu.$(button)), false, 'a tecla usada some');
       assert.equal(menu.document.activeElement, menu.tab(to));
     });
   }

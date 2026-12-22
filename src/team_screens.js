@@ -68,14 +68,18 @@ function createTeamHeading(teamState, team, text) {
 
 export function appendLobbyTeams(list, groups, teamState, createRow) {
   for (const group of groups) {
+    const column = document.createElement('div');
+    column.className = 'lobby-team';
     const title = `${group.name} · ${group.players.length}/${teamState.size}`;
-    list.appendChild(createTeamHeading(teamState, group.team, title));
-    for (const player of group.players) list.appendChild(createRow(player));
-    if (group.players.length) continue;
-    const empty = document.createElement('div');
-    empty.className = 'team-empty';
-    empty.textContent = EMPTY_TEAM_TEXT;
-    list.appendChild(empty);
+    column.appendChild(createTeamHeading(teamState, group.team, title));
+    for (const player of group.players) column.appendChild(createRow(player));
+    if (!group.players.length) {
+      const empty = document.createElement('div');
+      empty.className = 'team-empty';
+      empty.textContent = EMPTY_TEAM_TEXT;
+      column.appendChild(empty);
+    }
+    list.appendChild(column);
   }
 }
 

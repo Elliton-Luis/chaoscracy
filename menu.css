@@ -1,0 +1,894 @@
+/* Menu inicial: uma urna eletrônica em pixel art. Passa de 200 linhas porque o contrato da task 10 pede todo o visual do menu em um só arquivo. */
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('/fonts/jersey-10-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --urna-ink: #18211b;
+  --urna-ink-muted: #46534a;
+  --urna-screen: #cdd8c4;
+  --urna-screen-dim: #b6c3ad;
+  --urna-plastic: #c4c1b5;
+  --urna-plastic-light: #e6e3d8;
+  --urna-plastic-shade: #9c998c;
+  --urna-plastic-side: #7b786c;
+  --urna-outline: #1d1d19;
+  --urna-bezel: #2b2c28;
+  --urna-error: #8f1d14;
+  --urna-pixel-font: 'Jersey 10', 'Segoe UI', system-ui, sans-serif;
+  --urna-vote-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23cdd8c4' d='M0 0h2v1h1v1h2V1h1V0h2v2H7v1H6v2h1v1h1v2H6V7H5V6H3v1H2v1H0V6h1V5h1V3H1V2H0z'/%3E%3C/svg%3E");
+  --urna-screw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%2355534a' d='M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z'/%3E%3Cpath fill='%23a09d90' d='M2 1h4v1h1v4H6v1H2V6H1V2h1z'/%3E%3Cpath fill='%23dedbcf' d='M2 1h3v1H2v2H1V2h1z'/%3E%3Cpath fill='%2333322c' d='M2 5h1V4h1V3h1V2h1v1H5v1H4v1H3v1H2z'/%3E%3C/svg%3E");
+}
+
+.overlay-menu {
+  padding: 24px;
+  overflow: hidden auto;
+  background: rgba(12, 14, 11, 0.38);
+  backdrop-filter: blur(8px);
+}
+
+/* Corpo de plástico */
+.urna-body {
+  color: var(--urna-ink);
+  background:
+    var(--urna-screw) 8px 8px / 16px 16px no-repeat,
+    var(--urna-screw) calc(100% - 8px) 8px / 16px 16px no-repeat,
+    var(--urna-screw) 8px calc(100% - 12px) / 16px 16px no-repeat,
+    var(--urna-screw) calc(100% - 8px) calc(100% - 12px) / 16px 16px no-repeat,
+    var(--urna-plastic-texture, none) 0 0 / 128px 128px,
+    var(--urna-plastic);
+  image-rendering: pixelated;
+  box-shadow:
+    inset 0 4px 0 var(--urna-plastic-light),
+    inset 4px 0 0 #d6d3c8,
+    inset -4px 0 0 var(--urna-plastic-shade),
+    inset 0 -4px 0 var(--urna-plastic-shade),
+    0 -4px 0 var(--urna-outline),
+    -4px 0 0 var(--urna-outline),
+    4px 0 0 var(--urna-outline),
+    0 12px 0 var(--urna-plastic-side),
+    -4px 12px 0 var(--urna-outline),
+    4px 12px 0 var(--urna-outline),
+    0 16px 0 var(--urna-outline),
+    12px 28px 0 rgba(0, 0, 0, 0.38);
+}
+
+.panel-menu {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 250px;
+  gap: 16px 24px;
+  width: min(100%, 1100px);
+  height: 640px;
+  flex-shrink: 0;
+  margin: auto;
+  padding: 24px 32px 30px;
+}
+
+/* Topo: letreiro, nome e código */
+.brand {
+  grid-area: 1 / 1;
+}
+
+.brand h1 {
+  line-height: 0;
+}
+
+.brand-logo {
+  width: 408px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.brand-tagline {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #34332c;
+}
+
+.menu-identity {
+  grid-area: 1 / 1 / 2 / 3;
+  justify-self: end;
+  align-self: end;
+  display: grid;
+  grid-template-columns: 210px 330px;
+  gap: 24px;
+}
+
+.urna-field label,
+.urna-field h2,
+.panel-menu legend {
+  display: block;
+  margin-bottom: 7px;
+  font: 20px/1 var(--urna-pixel-font);
+  color: inherit;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.join-row {
+  display: flex;
+  gap: 14px;
+}
+
+.urna-body input[type='text'],
+.urna-body input[type='number'] {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border: 4px solid var(--urna-bezel);
+  border-radius: 0;
+  background: var(--urna-screen);
+  box-shadow: inset 0 3px 0 var(--urna-screen-dim), 0 3px 0 var(--urna-plastic-light);
+  color: var(--urna-ink);
+  font: 700 15px/1 'Segoe UI', system-ui, sans-serif;
+}
+
+.panel-menu input::placeholder {
+  color: var(--urna-ink-muted);
+  opacity: 1;
+}
+
+.urna-body input[type='text']:focus,
+.urna-body input[type='number']:focus {
+  border-color: var(--urna-ink);
+  outline: 3px solid var(--urna-ink);
+  outline-offset: 3px;
+}
+
+#room-code-input {
+  flex: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Tela de cristal líquido */
+.urna-screen {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px 18px 42px;
+  border: 14px solid var(--urna-bezel);
+  background: var(--urna-screen-texture, none) 0 0 / 64px 64px, var(--urna-screen);
+  image-rendering: pixelated;
+  box-shadow:
+    inset 0 6px 0 rgba(24, 33, 27, 0.22),
+    inset 6px 0 0 rgba(24, 33, 27, 0.12),
+    0 -4px 0 var(--urna-plastic-shade),
+    -4px 0 0 var(--urna-plastic-shade),
+    4px 0 0 var(--urna-plastic-light),
+    0 4px 0 var(--urna-plastic-light);
+}
+
+/* Etapas: fichas presas à linha; a ficha atual abre para o conteúdo */
+.menu-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 3px solid var(--urna-ink);
+}
+
+.menu-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 54px;
+  margin-bottom: -3px;
+  padding: 0 10px;
+  border: 3px solid transparent;
+  border-bottom-color: var(--urna-ink);
+  background: none;
+  color: var(--urna-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-step:hover {
+  background: var(--urna-screen-dim);
+}
+
+.menu-step.active {
+  border-color: var(--urna-ink);
+  border-bottom-color: var(--urna-screen);
+  background: var(--urna-screen);
+}
+
+.menu-step-number {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--urna-ink);
+  font: 22px/1 var(--urna-pixel-font);
+}
+
+.menu-step.active .menu-step-number,
+.menu-step.done .menu-step-number {
+  background: var(--urna-ink);
+  color: var(--urna-screen);
+}
+
+.menu-step.done .menu-step-number {
+  background: var(--urna-vote-mark) center / 16px 16px no-repeat var(--urna-ink);
+  font-size: 0;
+}
+
+.menu-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.menu-step-text strong {
+  font: 22px/0.9 var(--urna-pixel-font);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.menu-step-text small {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-panels {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding-top: 14px;
+}
+
+.menu-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Cédula: uma opção por linha, com quadrado de voto */
+.mode-picker {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 0;
+}
+
+.mode-options {
+  flex: 1;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.team-size-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mode-card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 16px;
+  padding: 4px 16px;
+  border: 3px solid var(--urna-ink);
+  cursor: pointer;
+}
+
+.mode-card:hover {
+  background: var(--urna-screen-dim);
+}
+
+.mode-card:has(input:checked) {
+  background: var(--urna-ink);
+  color: var(--urna-screen);
+}
+
+.mode-card input {
+  grid-row: 1 / 3;
+  width: 30px;
+  height: 30px;
+  border: 3px solid currentColor;
+  appearance: none;
+  outline: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mode-card input:checked {
+  background: var(--urna-vote-mark) center / 16px 16px no-repeat;
+}
+
+.mode-card strong {
+  align-self: end;
+  font: 28px/1 var(--urna-pixel-font);
+}
+
+.mode-card small {
+  grid-area: 2 / 2;
+  align-self: start;
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+
+.mode-card-icon {
+  grid-area: 1 / 3 / 3 / 4;
+  width: 48px;
+  height: 48px;
+  fill: currentColor;
+}
+
+.objective-options {
+  gap: 6px;
+}
+
+.objective-options .mode-card {
+  padding-block: 0;
+}
+
+.objective-options .mode-card strong {
+  font-size: 25px;
+}
+
+.team-size-options .mode-card-icon {
+  width: 69px;
+}
+
+.team-size-options .mode-card:first-child .mode-card-icon {
+  width: 48px;
+}
+
+.mode-card.disabled,
+.mode-card.disabled:has(input:checked) {
+  border-style: dashed;
+  background: none;
+  color: var(--urna-ink-muted);
+  cursor: not-allowed;
+}
+
+.mode-card.disabled input {
+  cursor: inherit;
+}
+
+.mode-card.disabled input:checked {
+  background: none;
+}
+
+/* Times desativados: a escolha guardada continua no campo, e a tela mostra o que vale agora */
+.team-size-options:has(.disabled input:checked) .mode-card:first-child {
+  background: var(--urna-ink);
+  color: var(--urna-screen);
+}
+
+.team-size-options:has(.disabled input:checked) .mode-card:first-child input {
+  background: var(--urna-vote-mark) center / 16px 16px no-repeat;
+}
+
+.objective-options .mode-card-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.duration-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 24px/1 var(--urna-pixel-font);
+}
+
+.urna-body .duration-input-row input {
+  width: 110px;
+  font-size: 18px;
+}
+
+.duration-bar .duration-unit {
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+}
+
+/* Times */
+.team-solo-note {
+  font-size: 14px;
+}
+
+.team-color-field {
+  border: 0;
+}
+
+.team-color-options {
+  float: left;
+  display: flex;
+  gap: 12px;
+}
+
+.team-swatch {
+  position: relative;
+  cursor: pointer;
+}
+
+.team-swatch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.team-swatch span {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--urna-ink);
+  background: var(--swatch);
+}
+
+.team-swatch input:checked + span {
+  box-shadow: inset 0 0 0 3px var(--urna-screen), 0 0 0 3px var(--urna-ink);
+}
+
+.team-color-preview {
+  float: right;
+  font: 24px/34px var(--urna-pixel-font);
+}
+
+/* Personagem */
+.menu-character-fields {
+  flex: 1;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.menu-character-fields .urna-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-picker-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 16px 10px 10px;
+  border: 3px solid var(--urna-ink);
+}
+
+.menu-picker-thumb {
+  width: 150px;
+  height: 88px;
+  flex-shrink: 0;
+  padding: 6px;
+  border: 3px solid var(--urna-ink);
+  background: var(--urna-screen-dim);
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.menu-picker-thumb-sq {
+  padding: 0;
+}
+
+.map-picker-current {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.map-picker-current strong {
+  font: 28px/1 var(--urna-pixel-font);
+}
+
+.map-picker-current small {
+  font-size: 13.5px;
+}
+
+.urna-soft-key {
+  padding: 12px 16px;
+  border: 3px solid var(--urna-ink);
+  background: var(--urna-screen);
+  box-shadow: 4px 4px 0 var(--urna-ink);
+  color: var(--urna-ink);
+  font: 22px/1 var(--urna-pixel-font);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.urna-soft-key:hover {
+  background: var(--urna-ink);
+  color: var(--urna-screen);
+}
+
+.urna-soft-key:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+/* Fica sobre o rodapé da tela; no layout empilhado, logo abaixo do código */
+.panel-menu > .status-text {
+  position: relative;
+  z-index: 1;
+  grid-area: 2 / 1;
+  align-self: end;
+  margin: 0 32px 22px;
+}
+
+.urna-body .status-text {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 13.5px;
+  line-height: 26px;
+  text-align: left;
+  color: var(--urna-ink);
+}
+
+.urna-body .status-text.error {
+  background: var(--urna-error);
+  color: #ffffff;
+}
+
+/* Teclas */
+.urna-keys {
+  grid-area: 2 / 2;
+  display: grid;
+  grid-template-rows: 104px 64px 1fr;
+  gap: 26px;
+  padding-bottom: 7px;
+}
+
+/* Encaixe vazio: aparece quando a tecla Voltar some */
+.urna-keys::before {
+  content: '';
+  grid-area: 2 / 1;
+  height: 72px;
+  background: rgba(24, 33, 27, 0.07);
+  box-shadow: inset 0 3px 0 var(--urna-plastic-shade), inset 3px 0 0 var(--urna-plastic-shade), 0 3px 0 var(--urna-plastic-light), 3px 0 0 var(--urna-plastic-light);
+}
+
+.urna-key-main {
+  grid-area: 1 / 1;
+}
+
+.urna-key-back {
+  grid-area: 2 / 1;
+}
+
+.urna-key-group {
+  grid-area: 3 / 1;
+  align-self: end;
+  display: grid;
+  gap: 24px;
+}
+
+.urna-key {
+  --key-depth: 8px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  outline: 3px solid transparent; /* o alto contraste do Windows apaga as sombras e mostra este contorno */
+  background: var(--key-face);
+  box-shadow:
+    inset 0 3px 0 var(--key-light),
+    inset 3px 0 0 var(--key-light),
+    0 -3px 0 var(--urna-outline),
+    -3px 0 0 var(--urna-outline),
+    3px 0 0 var(--urna-outline),
+    0 var(--key-depth) 0 var(--key-side),
+    -3px var(--key-depth) 0 var(--urna-outline),
+    3px var(--key-depth) 0 var(--urna-outline),
+    0 calc(var(--key-depth) + 3px) 0 var(--urna-outline);
+  color: var(--urna-outline);
+  font: 23px/1 var(--urna-pixel-font);
+  letter-spacing: 0.5px;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.urna-key-green { --key-face: #4cb861; --key-light: #8edc97; --key-side: #246b34; }
+.urna-key-orange { --key-face: #ee8b2d; --key-light: #ffc07a; --key-side: #93480d; }
+.urna-key-white { --key-face: #ebe8dd; --key-light: #ffffff; --key-side: #8f8c80; }
+.urna-key-red { --key-face: #c5352b; --key-light: #e8796c; --key-side: #701710; color: #ffffff; }
+.urna-key-black { --key-face: #33342f; --key-light: #5b5c54; --key-side: #121310; color: #f2efe4; }
+
+.urna-key-main { font-size: 38px; }
+.urna-key-back { font-size: 30px; }
+
+.urna-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.urna-key-main .urna-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.urna-key:hover:not(:disabled) {
+  background: var(--key-light);
+}
+
+.urna-key-black:hover:not(:disabled) {
+  background: #4a4b44;
+}
+
+.urna-key-red:hover:not(:disabled) {
+  background: #ad2a21;
+}
+
+.urna-key:active:not(:disabled),
+.urna-key:disabled {
+  --key-depth: 2px;
+  transform: translateY(6px);
+}
+
+.urna-key:disabled {
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.join-row .urna-key {
+  height: 34px;
+  min-height: 0;
+  padding: 0 12px;
+}
+
+/* Foco do teclado */
+.urna-key:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 3px dashed currentColor;
+}
+
+.menu-step:focus-visible {
+  z-index: 1;
+  outline: 3px dashed var(--urna-ink);
+  outline-offset: 2px;
+}
+
+.mode-card:has(input:focus-visible),
+.team-swatch input:focus-visible + span,
+.urna-soft-key:focus-visible {
+  outline: 3px dashed var(--urna-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .urna-key:active:not(:disabled),
+  .urna-key:disabled,
+  .urna-soft-key:active {
+    --key-depth: 8px;
+    transform: none;
+  }
+}
+
+/* Tela alta: cada pixel de 3px vira 4px; os tamanhos abaixo mantêm a arte em múltiplos inteiros */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .overlay-menu {
+    padding: 10px 24px 24px;
+  }
+
+  .urna-body {
+    zoom: 1.3334;
+    background-size: 18px, 18px, 18px, 18px, 144px, auto;
+  }
+
+  .brand-logo {
+    width: 382.5px;
+  }
+
+  .urna-screen {
+    background-size: 72px, auto;
+  }
+
+  .urna-icon {
+    width: 27px;
+    height: 27px;
+  }
+
+  .objective-options .mode-card-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mode-card input:checked,
+  .menu-step.done .menu-step-number {
+    background-size: 18px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .brand-logo {
+    width: 309px;
+  }
+
+  .menu-identity {
+    grid-template-columns: 170px 300px;
+    gap: 20px;
+  }
+
+  .menu-step {
+    gap: 7px;
+    padding: 0 5px;
+  }
+
+  .menu-step-text strong {
+    font-size: 20px;
+    letter-spacing: 0;
+  }
+}
+
+@media (max-width: 1000px) {
+  .overlay-menu {
+    padding: 12px 10px 36px;
+  }
+
+  .panel-menu {
+    grid-template: none / minmax(0, 1fr);
+    gap: 20px;
+    width: min(100%, 640px);
+    height: auto;
+    padding: 28px 16px 44px;
+  }
+
+  .brand,
+  .menu-identity,
+  .urna-screen,
+  .urna-keys {
+    grid-area: auto;
+  }
+
+  .panel-menu > .status-text {
+    grid-area: auto;
+    margin: 0;
+    border: 4px solid var(--urna-bezel);
+    background: var(--urna-screen);
+  }
+
+  .panel-menu > .status-text.error {
+    background: var(--urna-error);
+  }
+
+  .panel-menu > .status-text:empty {
+    min-height: 0;
+    margin-bottom: -20px;
+    border: 0;
+  }
+
+  .brand {
+    text-align: center;
+  }
+
+  .brand-logo {
+    width: min(100%, 408px);
+  }
+
+  .menu-identity {
+    justify-self: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .urna-screen {
+    min-height: 560px;
+    padding: 10px;
+    border-width: 8px;
+  }
+
+  .urna-keys {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .urna-keys::before {
+    content: none;
+  }
+
+  .urna-key-main {
+    height: 72px;
+  }
+
+  .urna-key-back {
+    height: 64px;
+  }
+
+  .urna-key-group {
+    align-self: stretch;
+  }
+}
+
+@media (max-width: 560px) {
+  .duration-bar {
+    font-size: 21px;
+  }
+
+  .menu-step {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    height: 78px;
+    padding: 0 2px;
+    text-align: center;
+  }
+
+  .menu-step-text {
+    width: 100%;
+  }
+
+  .menu-step-text strong {
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+
+  .menu-step-text small {
+    font-size: 11.5px;
+  }
+
+  .mode-card {
+    column-gap: 12px;
+    padding: 4px 10px;
+  }
+
+  .mode-card strong,
+  .map-picker-current strong {
+    font-size: 25px;
+  }
+
+  .team-size-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-color-options {
+    float: none;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .team-swatch span {
+    width: auto;
+  }
+
+  .team-color-preview {
+    float: none;
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+  }
+
+  .map-picker-row {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 10px;
+  }
+
+  .menu-picker-thumb {
+    width: 104px;
+    height: 70px;
+  }
+
+  .urna-soft-key {
+    width: calc(100% - 4px);
+  }
+}

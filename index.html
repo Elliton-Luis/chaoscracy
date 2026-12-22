@@ -6,6 +6,8 @@
   <title>Chaoscracy — FPS Multiplayer P2P</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./menu.css" />
+  <link rel="stylesheet" href="./urna_windows.css" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -20,457 +22,473 @@
 
   <!-- Menu Inicial -->
   <div id="menu-screen" class="overlay overlay-menu">
-    <div class="panel panel-menu">
+    <div class="urna-body panel-menu">
       <div class="brand">
-        <h1><img class="brand-logo" src="./logo.svg" alt="Chaoscracy" width="512" height="128" /></h1>
-        <p class="subtitle">FPS Multiplayer P2P · Votação de Regras &amp; Caos</p>
+        <h1><img class="brand-logo" src="./logo.svg" alt="Chaoscracy" width="408" height="76" /></h1>
+        <p class="brand-tagline">FPS Multiplayer P2P · Votação de Regras &amp; Caos</p>
       </div>
 
       <!-- Sempre visíveis: nome e entrada por código -->
       <div class="menu-identity">
-        <div class="field">
+        <div class="urna-field">
           <label for="player-name">Nome do Jogador</label>
           <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
         </div>
-        <div class="field">
+        <div class="urna-field">
           <label for="room-code-input">Entrar por código</label>
           <div class="join-row">
             <input id="room-code-input" type="text" maxlength="8" placeholder="Ex.: D-ABC234" autocomplete="off" />
-            <button id="btn-join" class="btn btn-secondary">Entrar</button>
+            <button id="btn-join" class="urna-key urna-key-black"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#enter" /></svg><span>Entrar</span></button>
           </div>
         </div>
       </div>
 
-      <div id="menu-steps" class="menu-steps" role="tablist" aria-label="Passos para criar uma sala">
-        <button type="button" role="tab" id="menu-tab-room" class="menu-step active" data-menu-step="room" aria-controls="menu-panel-room" aria-selected="true">
-          <span class="menu-step-number">1</span>
-          <span class="menu-step-text">
-            <strong>Sala</strong>
-            <small data-step-summary="room">Democracia</small>
-          </span>
-        </button>
-        <button type="button" role="tab" id="menu-tab-objective" class="menu-step" data-menu-step="objective" aria-controls="menu-panel-objective" aria-selected="false">
-          <span class="menu-step-number">2</span>
-          <span class="menu-step-text">
-            <strong>Modo</strong>
-            <small data-step-summary="objective">Mata-mata</small>
-          </span>
-        </button>
-        <button type="button" role="tab" id="menu-tab-teams" class="menu-step" data-menu-step="teams" aria-controls="menu-panel-teams" aria-selected="false">
-          <span class="menu-step-number">3</span>
-          <span class="menu-step-text">
-            <strong>Times</strong>
-            <small data-step-summary="teams">Individual</small>
-          </span>
-        </button>
-        <button type="button" role="tab" id="menu-tab-character" class="menu-step" data-menu-step="character" aria-controls="menu-panel-character" aria-selected="false">
-          <span class="menu-step-number">4</span>
-          <span class="menu-step-text">
-            <strong>Personagem</strong>
-            <small data-step-summary="character">AK-47</small>
-          </span>
-        </button>
-      </div>
+      <p id="menu-status" class="status-text" role="status"></p>
 
-      <div class="menu-panels">
-        <section id="menu-panel-room" class="menu-panel" role="tabpanel" aria-labelledby="menu-tab-room" data-menu-panel="room">
-          <fieldset class="mode-picker">
-            <legend>Modo de Jogo</legend>
-            <div class="mode-options">
-              <label class="mode-card">
-                <input type="radio" name="room-mode" value="normal" />
-                <strong>FPS</strong><small>Sem regras</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="room-mode" value="democracy" checked />
-                <strong>Democracia</strong><small>Votação</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="room-mode" value="chaos" />
-                <strong>Caos</strong><small>Regras automáticas</small>
-              </label>
-            </div>
-          </fieldset>
+      <div class="urna-screen">
+        <div id="menu-steps" class="menu-steps" role="tablist" aria-label="Passos para criar uma sala">
+          <button type="button" role="tab" id="menu-tab-room" class="menu-step active" data-menu-step="room" aria-controls="menu-panel-room" aria-selected="true">
+            <span class="menu-step-number">1</span>
+            <span class="menu-step-text">
+              <strong>Sala</strong>
+              <small data-step-summary="room">Democracia</small>
+            </span>
+          </button>
+          <button type="button" role="tab" id="menu-tab-objective" class="menu-step" data-menu-step="objective" aria-controls="menu-panel-objective" aria-selected="false">
+            <span class="menu-step-number">2</span>
+            <span class="menu-step-text">
+              <strong>Modo</strong>
+              <small data-step-summary="objective">Mata-mata</small>
+            </span>
+          </button>
+          <button type="button" role="tab" id="menu-tab-teams" class="menu-step" data-menu-step="teams" aria-controls="menu-panel-teams" aria-selected="false">
+            <span class="menu-step-number">3</span>
+            <span class="menu-step-text">
+              <strong>Times</strong>
+              <small data-step-summary="teams">Individual</small>
+            </span>
+          </button>
+          <button type="button" role="tab" id="menu-tab-character" class="menu-step" data-menu-step="character" aria-controls="menu-panel-character" aria-selected="false">
+            <span class="menu-step-number">4</span>
+            <span class="menu-step-text">
+              <strong>Personagem</strong>
+              <small data-step-summary="character">AK-47</small>
+            </span>
+          </button>
+        </div>
 
-          <div id="chaos-interval-field" class="duration-bar hidden">
-            <label for="chaos-interval-input">Intervalo entre regras</label>
-            <div class="duration-input-row">
-              <input id="chaos-interval-input" type="number" min="1" max="3600" step="1" value="60" />
-              <span class="duration-unit">s</span>
-            </div>
-          </div>
-        </section>
+        <div class="menu-panels">
+          <section id="menu-panel-room" class="menu-panel" role="tabpanel" aria-labelledby="menu-tab-room" data-menu-panel="room">
+            <fieldset class="mode-picker">
+              <legend>Modo de Jogo</legend>
+              <div class="mode-options">
+                <label class="mode-card">
+                  <input type="radio" name="room-mode" value="normal" />
+                  <strong>FPS</strong><small>Sem regras</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#fps" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="room-mode" value="democracy" checked />
+                  <strong>Democracia</strong><small>Votação</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#democracy" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="room-mode" value="chaos" />
+                  <strong>Caos</strong><small>Regras automáticas</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#chaos" /></svg>
+                </label>
+              </div>
+            </fieldset>
 
-        <section id="menu-panel-objective" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-objective" data-menu-panel="objective">
-          <fieldset id="match-objective-field" class="mode-picker">
-            <legend>Objetivo</legend>
-            <div id="match-objective-options" class="mode-options objective-options">
-              <label class="mode-card">
-                <input type="radio" name="match-objective" value="deathmatch" checked />
-                <strong>Mata-mata</strong><small>Quem elimina mais vence</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="match-objective" value="ctf" />
-                <strong>CTF — Rei da Torre</strong><small>Segure a bandeira da torre</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="match-objective" value="gungame" />
-                <strong>Gun Game</strong><small>Cada eliminação troca a arma</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="match-objective" value="leader_hunt" />
-                <strong>Caça ao Líder</strong><small>O líder vale 3 pontos</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="match-objective" value="zone" />
-                <strong>Zona Móvel</strong><small>Domine a zona que muda de lugar</small>
-              </label>
-            </div>
-          </fieldset>
-        </section>
-
-        <section id="menu-panel-teams" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-teams" data-menu-panel="teams">
-          <fieldset class="mode-picker">
-            <legend>Times</legend>
-            <div id="team-size-options" class="mode-options team-size-options">
-              <label class="mode-card">
-                <input type="radio" name="team-size" value="0" checked />
-                <strong>Todos contra todos</strong><small>Cada um por si</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="team-size" value="2" />
-                <strong>2 x 2</strong><small>Até 4 jogadores</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="team-size" value="3" />
-                <strong>3 x 3</strong><small>Até 6 jogadores</small>
-              </label>
-              <label class="mode-card">
-                <input type="radio" name="team-size" value="4" />
-                <strong>4 x 4</strong><small>Até 8 jogadores</small>
-              </label>
-            </div>
-          </fieldset>
-          <p id="team-solo-note" class="team-solo-note hidden">Este modo é individual.</p>
-          <fieldset id="team-color-field" class="team-color-field hidden">
-            <legend>Cor do seu time</legend>
-            <div id="team-color-options" class="team-color-options">
-              <label class="team-swatch" title="Vermelho">
-                <input type="radio" name="team-color" value="red" aria-label="Vermelho" />
-                <span style="--swatch: #ee2b2b"></span>
-              </label>
-              <label class="team-swatch" title="Âmbar">
-                <input type="radio" name="team-color" value="amber" aria-label="Âmbar" />
-                <span style="--swatch: #eebd2b"></span>
-              </label>
-              <label class="team-swatch" title="Lima">
-                <input type="radio" name="team-color" value="lime" aria-label="Lima" />
-                <span style="--swatch: #8cee2b"></span>
-              </label>
-              <label class="team-swatch" title="Verde">
-                <input type="radio" name="team-color" value="green" aria-label="Verde" />
-                <span style="--swatch: #2bee5c"></span>
-              </label>
-              <label class="team-swatch" title="Ciano">
-                <input type="radio" name="team-color" value="cyan" aria-label="Ciano" />
-                <span style="--swatch: #2beeee"></span>
-              </label>
-              <label class="team-swatch" title="Azul">
-                <input type="radio" name="team-color" value="blue" aria-label="Azul" checked />
-                <span style="--swatch: #2b5cee"></span>
-              </label>
-              <label class="team-swatch" title="Roxo">
-                <input type="radio" name="team-color" value="purple" aria-label="Roxo" />
-                <span style="--swatch: #8c2bee"></span>
-              </label>
-              <label class="team-swatch" title="Rosa">
-                <input type="radio" name="team-color" value="pink" aria-label="Rosa" />
-                <span style="--swatch: #ee2bbd"></span>
-              </label>
-            </div>
-            <strong id="team-color-preview" class="team-color-preview">Azul x Âmbar</strong>
-          </fieldset>
-        </section>
-
-        <section id="menu-panel-character" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-character" data-menu-panel="character">
-          <div class="menu-character-fields">
-            <div class="field">
-              <label>Personagem</label>
-              <div class="map-picker-row">
-                <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
-                <div class="map-picker-current">
-                  <strong id="menu-selected-outfit-name">Roupa Comum (Jaqueta)</strong>
-                  <small id="menu-selected-outfit-desc">Sem Acessório · Sem Colete</small>
-                </div>
-                <button type="button" id="btn-open-customize" class="btn btn-secondary btn-map-open">Customizar</button>
+            <div id="chaos-interval-field" class="duration-bar hidden">
+              <label for="chaos-interval-input">Intervalo entre regras</label>
+              <div class="duration-input-row">
+                <input id="chaos-interval-input" type="number" min="1" max="3600" step="1" value="60" />
+                <span class="duration-unit">s</span>
               </div>
             </div>
+          </section>
 
-            <div class="field">
-              <label>Armas Iniciais (3 Slots)</label>
-              <div class="map-picker-row">
-                <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
-                <div class="map-picker-current">
-                  <strong id="menu-selected-weapon-name">AK-47</strong>
-                  <small id="menu-selected-weapon-desc">Pistola 9mm · Faca</small>
+          <section id="menu-panel-objective" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-objective" data-menu-panel="objective">
+            <fieldset id="match-objective-field" class="mode-picker">
+              <legend>Objetivo</legend>
+              <div id="match-objective-options" class="mode-options objective-options">
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="deathmatch" checked />
+                  <strong>Mata-mata</strong><small>Quem elimina mais vence</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#deathmatch" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="ctf" />
+                  <strong>CTF — Rei da Torre</strong><small>Segure a bandeira da torre</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#ctf" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="gungame" />
+                  <strong>Gun Game</strong><small>Cada eliminação troca a arma</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#gungame" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="leader_hunt" />
+                  <strong>Caça ao Líder</strong><small>O líder vale 3 pontos</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#leader_hunt" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="zone" />
+                  <strong>Zona Móvel</strong><small>Domine a zona que muda de lugar</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#zone" /></svg>
+                </label>
+              </div>
+            </fieldset>
+          </section>
+
+          <section id="menu-panel-teams" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-teams" data-menu-panel="teams">
+            <fieldset class="mode-picker">
+              <legend>Times</legend>
+              <div id="team-size-options" class="mode-options team-size-options">
+                <label class="mode-card">
+                  <input type="radio" name="team-size" value="0" checked />
+                  <strong>Todos contra todos</strong><small>Cada um por si</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#solo" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="team-size" value="2" />
+                  <strong>2 x 2</strong><small>Até 4 jogadores</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#team-2" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="team-size" value="3" />
+                  <strong>3 x 3</strong><small>Até 6 jogadores</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#team-3" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="team-size" value="4" />
+                  <strong>4 x 4</strong><small>Até 8 jogadores</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#team-4" /></svg>
+                </label>
+              </div>
+            </fieldset>
+            <p id="team-solo-note" class="team-solo-note hidden">Este modo é individual.</p>
+            <fieldset id="team-color-field" class="team-color-field hidden">
+              <legend>Cor do seu time</legend>
+              <div id="team-color-options" class="team-color-options">
+                <label class="team-swatch" title="Vermelho">
+                  <input type="radio" name="team-color" value="red" aria-label="Vermelho" />
+                  <span style="--swatch: #ee2b2b"></span>
+                </label>
+                <label class="team-swatch" title="Âmbar">
+                  <input type="radio" name="team-color" value="amber" aria-label="Âmbar" />
+                  <span style="--swatch: #eebd2b"></span>
+                </label>
+                <label class="team-swatch" title="Lima">
+                  <input type="radio" name="team-color" value="lime" aria-label="Lima" />
+                  <span style="--swatch: #8cee2b"></span>
+                </label>
+                <label class="team-swatch" title="Verde">
+                  <input type="radio" name="team-color" value="green" aria-label="Verde" />
+                  <span style="--swatch: #2bee5c"></span>
+                </label>
+                <label class="team-swatch" title="Ciano">
+                  <input type="radio" name="team-color" value="cyan" aria-label="Ciano" />
+                  <span style="--swatch: #2beeee"></span>
+                </label>
+                <label class="team-swatch" title="Azul">
+                  <input type="radio" name="team-color" value="blue" aria-label="Azul" checked />
+                  <span style="--swatch: #2b5cee"></span>
+                </label>
+                <label class="team-swatch" title="Roxo">
+                  <input type="radio" name="team-color" value="purple" aria-label="Roxo" />
+                  <span style="--swatch: #8c2bee"></span>
+                </label>
+                <label class="team-swatch" title="Rosa">
+                  <input type="radio" name="team-color" value="pink" aria-label="Rosa" />
+                  <span style="--swatch: #ee2bbd"></span>
+                </label>
+              </div>
+              <strong id="team-color-preview" class="team-color-preview">Azul x Âmbar</strong>
+            </fieldset>
+          </section>
+
+          <section id="menu-panel-character" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-character" data-menu-panel="character">
+            <div class="menu-character-fields">
+              <div class="urna-field">
+                <h2>Personagem</h2>
+                <div class="map-picker-row">
+                  <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
+                  <div class="map-picker-current">
+                    <strong id="menu-selected-outfit-name">Roupa Comum (Jaqueta)</strong>
+                    <small id="menu-selected-outfit-desc">Sem Acessório · Sem Colete</small>
+                  </div>
+                  <button type="button" id="btn-open-customize" class="urna-soft-key">Customizar</button>
                 </div>
-                <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher</button>
+              </div>
+
+              <div class="urna-field">
+                <h2>Armas Iniciais (3 Slots)</h2>
+                <div class="map-picker-row">
+                  <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
+                  <div class="map-picker-current">
+                    <strong id="menu-selected-weapon-name">AK-47</strong>
+                    <small id="menu-selected-weapon-desc">Pistola 9mm · Faca</small>
+                  </div>
+                  <button type="button" id="btn-open-weapon-select" class="urna-soft-key">Escolher</button>
+                </div>
               </div>
             </div>
-          </div>
-          <button id="btn-create" class="btn btn-primary btn-play-main">▶ Criar Sala (Host)</button>
-        </section>
+          </section>
+        </div>
+
       </div>
 
-      <div class="menu-step-nav">
-        <button type="button" id="btn-menu-back" class="btn btn-ghost hidden">← Voltar</button>
-        <button type="button" id="btn-menu-next" class="btn btn-secondary menu-next">Próximo →</button>
-      </div>
-
-      <p id="menu-status" class="status-text"></p>
-
-      <div class="menu-bottom-bar">
-        <button id="btn-test-range" class="btn btn-secondary">🎯 Mapa de Teste</button>
-        <button type="button" id="btn-open-rules-catalog" class="btn btn-secondary">📜 Todas as Regras</button>
-        <button type="button" id="btn-open-settings" class="btn btn-ghost">⚙️ Configurações</button>
+      <div class="urna-keys">
+        <button type="button" id="btn-menu-next" class="urna-key urna-key-green urna-key-main"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#next" /></svg><span>Próximo</span></button>
+        <button type="button" id="btn-create" class="urna-key urna-key-green urna-key-main hidden"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Criar Sala</span></button>
+        <button type="button" id="btn-menu-back" class="urna-key urna-key-orange urna-key-back hidden"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Voltar</span></button>
+        <div class="urna-key-group">
+          <button type="button" id="btn-test-range" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#target" /></svg><span>Mapa de Teste</span></button>
+          <button type="button" id="btn-open-rules-catalog" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#rules" /></svg><span>Todas as Regras</span></button>
+          <button type="button" id="btn-open-settings" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#settings" /></svg><span>Configurações</span></button>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Menu dedicado de Escolha das 3 Armas Iniciais -->
   <div id="weapon-select-overlay" class="overlay hidden">
-    <div class="panel panel-arsenal">
-      <div class="hub-header">
+    <div class="urna-body urna-window">
+      <div class="urna-window-top">
         <div>
-          <h2>ESCOLHER LOADOUT INICIAL (3 ARMAS + 2 UTILITÁRIAS)</h2>
-          <p class="subtitle">Escolha Principal, Secundária, Corpo a Corpo e 2 Utilitárias ([Q] e [Z]) antes de entrar</p>
+          <h2>Armas iniciais</h2>
+          <p class="urna-window-note">Escolha três armas e duas utilitárias antes de entrar</p>
         </div>
+        
       </div>
-      <div class="hub-loadout-bar">
-        <div class="hub-pick"><span>[1] PRINCIPAL</span><strong id="menu-pick-primary">AK-47</strong></div>
-        <div class="hub-pick"><span>[2] SECUNDÁRIA</span><strong id="menu-pick-secondary">Pistola 9mm</strong></div>
-        <div class="hub-pick"><span>[3] CORPO A CORPO</span><strong id="menu-pick-melee">Faca</strong></div>
-        <div class="hub-pick"><span>[Q] UTIL 1</span><strong id="menu-pick-util-0">Granada</strong></div>
-        <div class="hub-pick"><span>[Z] UTIL 2</span><strong id="menu-pick-util-1">Flash</strong></div>
+      <div class="urna-screen">
+        <div class="hub-loadout-bar">
+          <div class="hub-pick"><span>1 Principal</span><strong id="menu-pick-primary">AK-47</strong></div>
+          <div class="hub-pick"><span>2 Secundária</span><strong id="menu-pick-secondary">Pistola 9mm</strong></div>
+          <div class="hub-pick"><span>3 Corpo a corpo</span><strong id="menu-pick-melee">Faca</strong></div>
+          <div class="hub-pick"><span>Q Utilitária</span><strong id="menu-pick-util-0">Granada</strong></div>
+          <div class="hub-pick"><span>Z Utilitária</span><strong id="menu-pick-util-1">Flash</strong></div>
+        </div>
+        <div class="hub-tabs" id="weapon-select-tabs">
+          <button type="button" class="hub-tab active" data-start-cat="primary">Principal</button>
+          <button type="button" class="hub-tab" data-start-cat="secondary">Secundária</button>
+          <button type="button" class="hub-tab" data-start-cat="melee">Corpo a corpo</button>
+          <button type="button" class="hub-tab" data-start-cat="utility">Utilitárias (2)</button>
+        </div>
+        <div id="weapon-select-grid" class="hub-grid"></div>
       </div>
-      <div class="hub-tabs" id="weapon-select-tabs">
-        <button type="button" class="hub-tab active" data-start-cat="primary">Principal</button>
-        <button type="button" class="hub-tab" data-start-cat="secondary">Secundária</button>
-        <button type="button" class="hub-tab" data-start-cat="melee">Corpo a Corpo</button>
-        <button type="button" class="hub-tab" data-start-cat="utility">Utilitárias (2)</button>
-      </div>
-      <div id="weapon-select-grid" class="hub-grid"></div>
-      <div class="modal-footer-row">
-        <button type="button" id="btn-cancel-weapon-select" class="btn btn-secondary">Cancelar</button>
-        <button type="button" id="btn-close-weapon-select" class="btn btn-primary">Confirmar e Voltar</button>
+      <div class="urna-window-keys">
+        <button type="button" id="btn-cancel-weapon-select" class="urna-key urna-key-orange"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Cancelar</span></button>
+        <button type="button" id="btn-close-weapon-select" class="urna-key urna-key-green"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Confirmar</span></button>
       </div>
     </div>
   </div>
 
   <!-- Aba dedicada para consultar Todas as Regras de Caos -->
   <div id="rules-catalog-overlay" class="overlay hidden">
-    <div class="panel rule-vote-panel">
-      <div class="hub-header">
+    <div class="urna-body urna-window">
+      <div class="urna-window-top">
         <div>
-          <h2>📜 TODAS AS REGRAS DE CAOS</h2>
-          <p id="rules-catalog-subtitle" class="subtitle">Conheça todas as regras que podem entrar na votação do modo Democracia</p>
+          <h2>Todas as regras</h2>
+          <p id="rules-catalog-subtitle" class="urna-window-note">Conheça todas as regras que podem entrar na votação do modo Democracia</p>
         </div>
-        <div class="hub-timer" id="rules-catalog-count">29 REGRAS</div>
+        <div class="urna-display" id="rules-catalog-count">29 REGRAS</div>
       </div>
-      <div id="test-rule-actions" class="modal-footer-row hidden">
-        <button type="button" id="btn-test-infinite-ammo" class="btn btn-secondary" aria-pressed="false">♾️ Munição infinita: desligada</button>
-        <button type="button" data-test-rule-action="all" class="btn btn-primary">Ativar todas</button>
-        <button type="button" data-test-rule-action="none" class="btn btn-secondary">Desativar todas</button>
+      <div class="urna-screen">
+        <div class="hub-tabs rules-catalog-tabs" id="rules-catalog-tabs">
+          <button type="button" class="hub-tab active" data-rule-filter="ALL">Todas</button>
+          <button type="button" class="hub-tab" data-rule-filter="CAOS">Caos</button>
+          <button type="button" class="hub-tab" data-rule-filter="FÍSICA">Física</button>
+          <button type="button" class="hub-tab" data-rule-filter="COMBATE">Combate</button>
+          <button type="button" class="hub-tab" data-rule-filter="ARMAS">Armas</button>
+          <button type="button" class="hub-tab" data-rule-filter="PERIGO">Perigo</button>
+        </div>
+        <div id="rules-catalog-grid" class="rule-vote-grid"></div>
       </div>
-      <div class="hub-tabs rules-catalog-tabs" id="rules-catalog-tabs">
-        <button type="button" class="hub-tab active" data-rule-filter="ALL">Todas</button>
-        <button type="button" class="hub-tab" data-rule-filter="CAOS">Caos</button>
-        <button type="button" class="hub-tab" data-rule-filter="FÍSICA">Física</button>
-        <button type="button" class="hub-tab" data-rule-filter="COMBATE">Combate</button>
-        <button type="button" class="hub-tab" data-rule-filter="ARMAS">Armas</button>
-        <button type="button" class="hub-tab" data-rule-filter="PERIGO">Perigo</button>
+      <div class="urna-window-keys">
+        <button type="button" id="btn-close-rules-catalog" class="urna-key urna-key-orange"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Voltar</span></button>
+        <div id="test-rule-actions" class="urna-window-key-set hidden">
+          <button type="button" id="btn-test-infinite-ammo" class="urna-key urna-key-white" aria-pressed="false">Munição infinita: desligada</button>
+          <button type="button" data-test-rule-action="none" class="urna-key urna-key-white">Desativar todas</button>
+          <button type="button" data-test-rule-action="all" class="urna-key urna-key-green">Ativar todas</button>
+        </div>
       </div>
-      <div id="rules-catalog-grid" class="rule-vote-grid"></div>
-      <button type="button" id="btn-close-rules-catalog" class="btn btn-secondary">Voltar</button>
     </div>
   </div>
 
   <!-- Aba dedicada de Customização de Personagem (com preview 3D giratório 360° sempre visível à esquerda) -->
-  <div id="customize-overlay" class="overlay overlay-customize hidden">
-    <div id="cust-preview-stage" class="cust-preview-stage">
-      <canvas id="cust-preview-canvas"></canvas>
-      <div class="cust-preview-badge">PREVIEW 3D · ARRASTE PARA GIRAR 360°</div>
-      <div class="cust-preview-controls">
-        <button type="button" class="btn btn-secondary btn-preview-angle" data-preview-angle="front">Frente</button>
-        <button type="button" class="btn btn-secondary btn-preview-angle" data-preview-angle="side">Lado</button>
-        <button type="button" class="btn btn-secondary btn-preview-angle" data-preview-angle="back">Costas</button>
-        <button type="button" class="btn btn-secondary btn-preview-angle" id="btn-preview-autospin">Auto-Girar</button>
-      </div>
-    </div>
-
-    <div class="panel panel-customize">
-      <div class="hub-header">
+  <div id="customize-overlay" class="overlay hidden">
+    <div class="urna-body urna-window">
+      <div class="urna-window-top">
         <div>
-          <h2>CUSTOMIZAR PERSONAGEM</h2>
-          <p class="subtitle">Suas escolhas são salvas automaticamente</p>
+          <h2>Personagem</h2>
+          <p class="urna-window-note">Suas escolhas são salvas automaticamente</p>
+        </div>
+        
+      </div>
+      <div class="urna-screen cust-screen">
+        <div class="cust-preview">
+          <div id="cust-preview-stage" class="cust-preview-stage">
+            <canvas id="cust-preview-canvas"></canvas>
+            <div class="cust-preview-badge">Arraste para girar</div>
+          </div>
+          <div class="cust-preview-controls">
+            <button type="button" class="urna-soft-key" data-preview-angle="front">Frente</button>
+            <button type="button" class="urna-soft-key" data-preview-angle="side">Lado</button>
+            <button type="button" class="urna-soft-key" data-preview-angle="back">Costas</button>
+            <button type="button" class="urna-soft-key" id="btn-preview-autospin">Girar</button>
+          </div>
+        </div>
+        <div class="cust-choices">
+          <div class="hub-tabs" id="cust-tabs">
+          <button type="button" class="hub-tab active" data-cust-tab="outfit">Roupas</button>
+          <button type="button" class="hub-tab" data-cust-tab="headgear">Cabeça</button>
+          <button type="button" class="hub-tab" data-cust-tab="face">Rosto</button>
+          <button type="button" class="hub-tab" data-cust-tab="vest">Coletes</button>
+          <button type="button" class="hub-tab" data-cust-tab="skinTone">Pele</button>
+          </div>
+          <div id="cust-cosmetic-note" class="cust-cosmetic-note hidden">
+            Coletes e casacos são <strong>puramente estéticos</strong> (não dão vida ou defesa extra).
+          </div>
+          <div id="cust-grid" class="cust-grid"></div>
         </div>
       </div>
-
-      <div class="hub-tabs" id="cust-tabs">
-        <button type="button" class="hub-tab active" data-cust-tab="outfit">Roupas</button>
-        <button type="button" class="hub-tab" data-cust-tab="headgear">Cabeça</button>
-        <button type="button" class="hub-tab" data-cust-tab="face">Rosto / Barba</button>
-        <button type="button" class="hub-tab" data-cust-tab="vest">Coletes</button>
-        <button type="button" class="hub-tab" data-cust-tab="skinTone">Pele</button>
-      </div>
-
-      <div id="cust-cosmetic-note" class="cust-cosmetic-note hidden">
-        ℹ️ Coletes e casacos são <strong>puramente estéticos</strong> (não dão vida ou defesa extra).
-      </div>
-
-      <div id="cust-grid" class="cust-grid"></div>
-
-      <div class="modal-footer-row">
-        <button type="button" id="btn-cancel-customize" class="btn btn-secondary">Cancelar</button>
-        <button type="button" id="btn-close-customize" class="btn btn-primary">Salvar e Voltar</button>
+      <div class="urna-window-keys">
+        <button type="button" id="btn-cancel-customize" class="urna-key urna-key-orange"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Cancelar</span></button>
+        <button type="button" id="btn-close-customize" class="urna-key urna-key-green"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Salvar</span></button>
       </div>
     </div>
   </div>
 
   <!-- Sala de Espera (Lobby pós-criação / entrada na sala) -->
   <div id="lobby-overlay" class="overlay hidden">
-    <div class="panel panel-lobby">
-      <div class="hub-header">
+    <div class="urna-body urna-window urna-window-side">
+      <div class="urna-window-top">
         <div>
-          <h2>SALA DE ESPERA</h2>
-          <p class="subtitle">Convide amigos antes de votar o mapa da partida</p>
+          <h2>Sala de espera</h2>
+          <p class="urna-window-note">Convide amigos antes de votar o mapa da partida</p>
         </div>
-        <div class="lobby-code-box">
-          <span>CÓDIGO</span>
-          <strong id="lobby-room-code">------</strong>
-        </div>
+        <div class="urna-display"><strong id="lobby-room-code">------</strong></div>
       </div>
-
-      <div class="lobby-actions-top">
-        <button type="button" id="btn-lobby-copy-code" class="btn btn-secondary">Copiar Código</button>
-        <button type="button" id="btn-lobby-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
-      </div>
-
-      <div class="field">
-        <label>Jogadores na Sala (<span id="lobby-player-count">1</span>)</label>
+      <div class="urna-screen">
+        <h3>Jogadores na sala (<span id="lobby-player-count">1</span>)</h3>
         <div id="lobby-players-list" class="lobby-players-list"></div>
-      </div>
-
-      <div class="field match-duration-field" id="lobby-duration-wrap">
-        <label for="lobby-duration-input">Tempo da Partida (minutos)</label>
-        <div class="duration-input-row">
-          <input id="lobby-duration-input" type="number" min="1" max="60" step="1" value="5" />
-          <span class="duration-unit">min</span>
+        <div class="duration-bar" id="lobby-duration-wrap">
+          <label for="lobby-duration-input">Tempo da partida</label>
+          <div class="duration-input-row">
+            <input id="lobby-duration-input" type="number" min="1" max="60" step="1" value="5" />
+            <span class="duration-unit">min</span>
+          </div>
         </div>
+        <p id="lobby-status" class="status-text"></p>
       </div>
-
-      <p id="lobby-status" class="status-text"></p>
-
-      <button type="button" id="btn-lobby-start-vote" class="btn btn-primary">Ir para Votação de Mapa →</button>
-      <button type="button" id="btn-lobby-leave" class="btn btn-danger">Sair da Sala</button>
+      <div class="urna-window-column">
+        <button type="button" id="btn-lobby-start-vote" class="urna-key urna-key-green urna-key-main"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#map" /></svg><span>Votar mapa</span></button>
+        <button type="button" id="btn-lobby-copy-code" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#copy" /></svg><span>Copiar código</span></button>
+        <button type="button" id="btn-lobby-copy-link" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#link" /></svg><span>Copiar convite</span></button>
+        <button type="button" id="btn-lobby-leave" class="urna-key urna-key-red urna-key-last"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#leave" /></svg><span>Sair da sala</span></button>
+      </div>
     </div>
   </div>
 
   <!-- Tela dedicada de Votação de Mapa (Após Sala de Espera ou Tecla V em jogo) -->
   <div id="map-vote-overlay" class="overlay hidden">
-    <div class="panel panel-maps">
-      <div class="hub-header">
+    <div class="urna-body urna-window">
+      <div class="urna-window-top">
         <div>
-          <h2>VOTAÇÃO DE MAPA (V)</h2>
-          <p class="subtitle">A maioria decide o próximo mapa · Aleatório sorteia entre todos os mapas</p>
+          <h2>Votação de mapa</h2>
+          <p class="urna-window-note">A maioria decide o próximo mapa. Aleatório sorteia entre todos os mapas.</p>
         </div>
-        <div class="hub-timer" id="map-vote-timer">15.0s</div>
+        <div class="urna-display urna-display-clock" id="map-vote-timer">15.0s</div>
       </div>
-      <div id="map-vote-grid" class="map-cards-grid"></div>
-      <p id="map-vote-status" class="status-text"></p>
-      <div class="modal-footer-row">
-        <button type="button" id="btn-close-map-vote" class="btn btn-secondary">Voltar ao Jogo (V)</button>
-        <button type="button" id="btn-vote-leave" class="btn btn-danger">Sair da Sala</button>
+      <div class="urna-screen">
+        <div id="map-vote-grid" class="map-cards-grid"></div>
+        <p id="map-vote-status" class="status-text"></p>
+      </div>
+      <div class="urna-window-keys">
+        <button type="button" id="btn-close-map-vote" class="urna-key urna-key-orange"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Voltar ao jogo (V)</span></button>
+        <button type="button" id="btn-vote-leave" class="urna-key urna-key-red"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#leave" /></svg><span>Sair da sala</span></button>
       </div>
     </div>
   </div>
 
   <div id="rule-vote-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rule-vote-title">
-    <div class="panel rule-vote-panel">
-      <div class="hub-header">
+    <div class="urna-body urna-window">
+      <div class="urna-window-top">
         <div>
-          <h2 id="rule-vote-title">VOTAÇÃO DE CAOS</h2>
-          <p class="subtitle">Partida congelada · Vote com 1–4 ou solte o mouse com Esc e clique.</p>
+          <h2 id="rule-vote-title">Votação de caos</h2>
+          <p class="urna-window-note">Partida congelada. Vote com 1–4, ou solte o mouse com Esc e clique.</p>
         </div>
-        <div class="hub-timer" id="rule-vote-timer">15s</div>
+        <div class="urna-display urna-display-clock" id="rule-vote-timer">15s</div>
       </div>
-      <div id="rule-vote-grid" class="rule-vote-grid"></div>
-      <p id="rule-vote-status" class="status-text" aria-live="polite"></p>
+      <div class="urna-screen">
+        <div id="rule-vote-grid" class="rule-vote-grid"></div>
+        <p id="rule-vote-status" class="status-text" aria-live="polite"></p>
+      </div>
     </div>
   </div>
 
   <!-- Modal de Configurações -->
   <div id="settings-overlay" class="overlay hidden">
-    <div class="panel panel-compact">
-      <h2>Configurações</h2>
-
-      <div class="setting-row">
-        <label for="set-sensitivity">Sensibilidade do Mouse: <strong id="val-sensitivity">1.00x</strong></label>
-        <div class="sens-input-row">
-          <input id="set-sensitivity" type="range" min="0.1" max="4.0" step="0.05" value="1.0" />
-          <input id="set-sensitivity-num" type="number" min="0.1" max="4.0" step="0.05" value="1.00" class="sens-num-input" />
+    <div class="urna-body urna-window urna-window-small">
+      <div class="urna-window-top">
+        <div>
+          <h2>Configurações</h2>
+          <p class="urna-window-note">As mudanças valem na hora</p>
+        </div>
+        
+      </div>
+      <div class="urna-screen urna-settings">
+        <div class="urna-settings-column">
+          <div class="setting-row">
+            <label for="set-sensitivity">Sensibilidade do mouse: <strong id="val-sensitivity">1.00x</strong></label>
+            <div class="sens-input-row">
+              <input id="set-sensitivity" type="range" min="0.1" max="4.0" step="0.05" value="1.0" />
+              <input id="set-sensitivity-num" type="number" min="0.1" max="4.0" step="0.05" value="1.00" class="sens-num-input" aria-label="Sensibilidade do mouse" />
+            </div>
+          </div>
+          <div class="setting-row">
+            <label for="set-ads-sensitivity">Sensibilidade da mira: <strong id="val-ads-sensitivity">1.00x</strong></label>
+            <input id="set-ads-sensitivity" type="range" min="0.2" max="1.8" step="0.05" value="1.0" />
+          </div>
+          <div class="setting-row">
+            <label for="set-volume">Volume geral: <strong id="val-volume">80%</strong></label>
+            <input id="set-volume" type="range" min="0" max="100" step="5" value="80" />
+          </div>
+          <div class="setting-row">
+            <label for="set-graphics">Qualidade gráfica</label>
+            <select id="set-graphics">
+              <option value="ultra_low">Ultra Leve (Máx. FPS · 0.55x)</option>
+              <option value="low" selected>Baixa (PS1 · 0.65x)</option>
+              <option value="medium">Média (Nativa · 1.0x)</option>
+              <option value="high">Alta (Nítida · 1.5x)</option>
+            </select>
+          </div>
+        </div>
+        <div class="urna-settings-column">
+          <label class="urna-check">
+            <input id="set-sfx-enabled" type="checkbox" checked />
+            Som das armas e efeitos
+          </label>
+          <label class="urna-check">
+            <input id="set-music-enabled" type="checkbox" checked />
+            Música de fundo
+          </label>
+          <label class="urna-check">
+            <input id="set-auto-fps" type="checkbox" checked />
+            Auto-FPS (resolução dinâmica)
+          </label>
+          <label class="urna-check">
+            <input id="set-debug" type="checkbox" />
+            Mostrar diagnóstico (F3)
+          </label>
         </div>
       </div>
-
-      <div class="setting-row">
-        <label for="set-ads-sensitivity">Sensibilidade da Mira (ADS): <strong id="val-ads-sensitivity">1.00x</strong></label>
-        <input id="set-ads-sensitivity" type="range" min="0.2" max="1.8" step="0.05" value="1.0" />
+      <div class="urna-window-keys">
+        <button type="button" id="btn-close-settings" class="urna-key urna-key-orange"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Voltar</span></button>
       </div>
-
-      <div class="setting-row">
-        <label for="set-volume">Volume Geral: <strong id="val-volume">80%</strong></label>
-        <input id="set-volume" type="range" min="0" max="100" step="5" value="80" />
-      </div>
-
-      <div class="setting-row setting-check">
-        <label>
-          <input id="set-sfx-enabled" type="checkbox" checked />
-          Som das Armas / Efeitos (SFX)
-        </label>
-      </div>
-
-      <div class="setting-row setting-check">
-        <label>
-          <input id="set-music-enabled" type="checkbox" checked />
-          Música de Fundo
-        </label>
-      </div>
-
-      <div class="setting-row">
-        <label for="set-graphics">Qualidade Gráfica</label>
-        <select id="set-graphics">
-          <option value="ultra_low">Ultra Leve (Máx. FPS · 0.55x)</option>
-          <option value="low" selected>Baixa (PS1 · 0.65x)</option>
-          <option value="medium">Média (Nativa · 1.0x)</option>
-          <option value="high">Alta (Nítida · 1.5x)</option>
-        </select>
-      </div>
-
-      <div class="setting-row setting-check">
-        <label>
-          <input id="set-auto-fps" type="checkbox" checked />
-          Auto-FPS (Resolução Dinâmica)
-        </label>
-      </div>
-
-      <div class="setting-row setting-check">
-        <label>
-          <input id="set-debug" type="checkbox" />
-          Mostrar diagnóstico (F3)
-        </label>
-      </div>
-
-      <button id="btn-close-settings" class="btn btn-secondary">Voltar</button>
     </div>
   </div>
 
@@ -621,88 +639,92 @@
 
   <!-- Hub de Armas / Loadout (tecla M) -->
   <div id="arsenal-overlay" class="overlay hidden">
-    <div class="panel panel-arsenal">
-      <div class="hub-header">
+    <div class="urna-body urna-window">
+      <div class="urna-window-top">
         <div>
-          <h2>HUB DE ARMAS (M)</h2>
-          <p class="subtitle">Altere o arsenal a cada 30 segundos. Arme-se com 1–3 ou roda do mouse a qualquer momento.</p>
+          <h2>Hub de armas</h2>
+          <p class="urna-window-note">Altere o arsenal a cada 30 segundos. Troque de arma com 1–3 ou com a roda do mouse.</p>
         </div>
-        <div class="hub-timer" id="hub-timer">LIBERADO</div>
+        <div class="urna-display" id="hub-timer">LIBERADO</div>
       </div>
-
-      <div class="hub-loadout-bar">
-        <div class="hub-pick"><span>[1] GRANDE</span><strong id="hub-pick-primary">AK-47</strong></div>
-        <div class="hub-pick"><span>[2] PEQUENA</span><strong id="hub-pick-secondary">Pistola 9mm</strong></div>
-        <div class="hub-pick"><span>[3] BRANCA</span><strong id="hub-pick-melee">Faca</strong></div>
-        <div class="hub-pick"><span>[Q] UTIL 1</span><strong id="hub-pick-util-0">Granada</strong></div>
-        <div class="hub-pick"><span>[Z] UTIL 2</span><strong id="hub-pick-util-1">Flash</strong></div>
+      <div class="urna-screen">
+        <div class="hub-loadout-bar">
+          <div class="hub-pick"><span>1 Grande</span><strong id="hub-pick-primary">AK-47</strong></div>
+          <div class="hub-pick"><span>2 Pequena</span><strong id="hub-pick-secondary">Pistola 9mm</strong></div>
+          <div class="hub-pick"><span>3 Branca</span><strong id="hub-pick-melee">Faca</strong></div>
+          <div class="hub-pick"><span>Q Utilitária</span><strong id="hub-pick-util-0">Granada</strong></div>
+          <div class="hub-pick"><span>Z Utilitária</span><strong id="hub-pick-util-1">Flash</strong></div>
+        </div>
+        <div class="hub-tabs" id="hub-tabs">
+          <button type="button" class="hub-tab active" data-cat="primary">Grande</button>
+          <button type="button" class="hub-tab" data-cat="secondary">Pequena</button>
+          <button type="button" class="hub-tab" data-cat="melee">Arma branca</button>
+          <button type="button" class="hub-tab" data-cat="utility">Utilitárias (2)</button>
+        </div>
+        <div id="hub-weapons-grid" class="hub-grid"></div>
       </div>
-
-      <div class="hub-tabs" id="hub-tabs">
-        <button type="button" class="hub-tab active" data-cat="primary">Grande</button>
-        <button type="button" class="hub-tab" data-cat="secondary">Pequena</button>
-        <button type="button" class="hub-tab" data-cat="melee">Arma Branca</button>
-        <button type="button" class="hub-tab" data-cat="utility">Utilitárias (2)</button>
+      <div class="urna-window-keys">
+        <button type="button" id="btn-close-arsenal" class="urna-key urna-key-green"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Confirmar (M)</span></button>
       </div>
-
-      <div id="hub-weapons-grid" class="hub-grid"></div>
-
-      <button id="btn-close-arsenal" class="btn btn-primary">Confirmar e Voltar (M)</button>
     </div>
   </div>
 
   <!-- Overlay de Pausa / Cursor Liberado -->
   <div id="pause-overlay" class="overlay hidden">
-    <div class="panel panel-pause">
-      <div class="hub-header">
+    <div class="urna-body urna-window urna-window-small">
+      <div class="urna-window-top">
         <div>
-          <h2>PAUSADO</h2>
-          <p class="subtitle">SALA: <strong id="pause-room-code">------</strong></p>
+          <h2>Pausado</h2>
         </div>
+        <div class="urna-display"><span>Sala</span> <strong id="pause-room-code">------</strong></div>
       </div>
-      <button id="btn-resume" class="btn btn-primary btn-play-main">▶ Voltar ao Jogo</button>
-      <div class="setting-row pause-sens-box">
-        <label for="pause-sensitivity">🎯 Sensibilidade: <strong id="val-pause-sensitivity">1.00x</strong></label>
-        <input id="pause-sensitivity" type="range" min="0.1" max="4.0" step="0.05" value="1.0" />
+      <div class="urna-screen">
+        <div class="setting-row">
+            <label for="pause-sensitivity">Sensibilidade do mouse: <strong id="val-pause-sensitivity">1.00x</strong></label>
+            <input id="pause-sensitivity" type="range" min="0.1" max="4.0" step="0.05" value="1.0" />
+        </div>
+        <p id="pause-feedback" class="status-text"></p>
       </div>
+      <button type="button" id="btn-resume" class="urna-key urna-key-green urna-key-main"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#next" /></svg><span>Voltar ao jogo</span></button>
       <div class="pause-grid">
-        <button id="btn-pause-arsenal" class="btn btn-secondary">🔫 Hub de Armas (M)</button>
-        <button id="btn-pause-map-vote" class="btn btn-secondary">🗺️ Votar Mapa (V)</button>
-        <button id="btn-pause-rule-vote" class="btn btn-secondary">⚖️ Chamar Votação (T)</button>
-        <button id="btn-pause-rules-catalog" class="btn btn-secondary">📜 Todas as Regras</button>
-        <button id="btn-pause-settings" class="btn btn-secondary">⚙️ Configurações</button>
-        <button id="btn-toggle-music" class="btn btn-secondary">🎵 Música: Ligada (N)</button>
+        <button type="button" id="btn-pause-arsenal" class="urna-key urna-key-white"><svg class="urna-icon urna-icon-large" aria-hidden="true"><use href="./menu-icons.svg#gungame" /></svg><span>Hub de armas (M)</span></button>
+        <button type="button" id="btn-pause-map-vote" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#map" /></svg><span>Votar mapa (V)</span></button>
+        <button type="button" id="btn-pause-rule-vote" class="urna-key urna-key-white"><svg class="urna-icon urna-icon-large" aria-hidden="true"><use href="./menu-icons.svg#democracy" /></svg><span>Chamar votação (T)</span></button>
+        <button type="button" id="btn-pause-rules-catalog" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#rules" /></svg><span>Todas as regras</span></button>
+        <button type="button" id="btn-pause-settings" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#settings" /></svg><span>Configurações</span></button>
+        <button type="button" id="btn-toggle-music" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#music" /></svg><span>Música: Ligada (N)</span></button>
+        <button type="button" id="btn-copy-link" class="urna-key urna-key-white"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#link" /></svg><span>Copiar convite</span></button>
+        <button type="button" id="btn-leave" class="urna-key urna-key-red"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#leave" /></svg><span>Sair da sala</span></button>
       </div>
-      <div class="modal-footer-row">
-        <button id="btn-copy-link" class="btn btn-ghost">🔗 Copiar Link</button>
-        <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
-      </div>
-      <p id="pause-feedback" class="status-text"></p>
     </div>
   </div>
 
   <!-- Tela de Fim de Partida -->
   <div id="match-end-overlay" class="overlay hidden">
-    <div class="panel panel-match-end">
-      <h2>FIM DE PARTIDA</h2>
-      <p id="match-end-winner" class="match-end-winner">🏆 Vencedor: Jogador</p>
-      <table class="match-end-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Jogador</th>
-            <th id="match-end-flag-column" class="hidden">Bandeira</th>
-            <th>Kills</th>
-            <th>Dano</th>
-            <th>Mortes</th>
-          </tr>
-        </thead>
-        <tbody id="match-end-body"></tbody>
-      </table>
-      <p id="match-end-status" class="status-text"></p>
-      <div class="modal-footer-row">
-        <button type="button" id="btn-match-rematch" class="btn btn-primary">Jogar Novamente (Votar Mapa)</button>
-        <button type="button" id="btn-match-end-leave" class="btn btn-danger">Sair da Sala</button>
+    <div class="urna-body urna-window urna-window-side">
+      <div class="urna-printer">
+        <div class="urna-paper">
+          <h2>Fim de partida</h2>
+          <p id="match-end-winner" class="match-end-winner">Vencedor: Jogador</p>
+          <table class="match-end-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Jogador</th>
+                <th id="match-end-flag-column" class="hidden">Bandeira</th>
+                <th>Kills</th>
+                <th>Dano</th>
+                <th>Mortes</th>
+              </tr>
+            </thead>
+            <tbody id="match-end-body"></tbody>
+          </table>
+          <p id="match-end-status" class="match-end-status"></p>
+        </div>
+      </div>
+      <div class="urna-window-column">
+        <button type="button" id="btn-match-rematch" class="urna-key urna-key-green urna-key-main"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#again" /></svg><span>Votar Mapa</span></button>
+        <button type="button" id="btn-match-end-leave" class="urna-key urna-key-red urna-key-last"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#leave" /></svg><span>Sair da sala</span></button>
       </div>
     </div>
   </div>

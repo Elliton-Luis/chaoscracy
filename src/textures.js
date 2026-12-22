@@ -1594,15 +1594,15 @@ export function createMapPreviewDataURL(mapId) {
 // ---- Ícones procedurais de Cosméticos (56x56) para a aba de Customização ----
 const _cosmeticIconCache = new Map();
 
-export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b') {
-  const key = `${category}:${itemId}`;
+export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b', background = '#11161d') {
+  const key = `${category}:${itemId}:${background}`;
   if (_cosmeticIconCache.has(key)) return _cosmeticIconCache.get(key);
   if (typeof document === 'undefined') return '';
 
   const s = 56;
   const c = createCanvas(s, s);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#11161d';
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, s, s);
 
   if (category === 'outfit') {

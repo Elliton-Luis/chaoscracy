@@ -3,11 +3,12 @@
 const ARROW_OFFSETS = { ArrowLeft: -1, ArrowRight: 1 };
 
 export class MenuSteps {
-  constructor({ tabs, panels, backButton, nextButton }) {
+  constructor({ tabs, panels, backButton, nextButton, finishButton }) {
     this.tabs = Array.from(tabs);
     this.panels = Array.from(panels);
     this.backButton = backButton;
     this.nextButton = nextButton;
+    this.finishButton = finishButton;
     this.current = this.tabs[0]?.dataset.menuStep;
 
     for (const tab of this.tabs) {
@@ -32,7 +33,9 @@ export class MenuSteps {
       panel.classList.toggle('hidden', panel.dataset.menuPanel !== stepId);
     }
     this.backButton?.classList.toggle('hidden', currentIndex === 0);
-    this.nextButton?.classList.toggle('hidden', currentIndex === this.tabs.length - 1);
+    const isLastStep = currentIndex === this.tabs.length - 1;
+    this.nextButton?.classList.toggle('hidden', isLastStep);
+    this.finishButton?.classList.toggle('hidden', !isLastStep);
   }
 
   _indexOf(stepId) {

@@ -7,6 +7,8 @@ import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/p
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
 import { MenuSteps } from './menu_steps.js';
+import { applyMenuTextures } from './menu_textures.js';
+import { createPixelEmoji } from './pixel_emoji.js';
 import { normalizeTeamSettings } from './teams.js';
 import { describeTeamResult, groupByTeam, localTeamOf } from './team_view.js';
 import { appendLobbyTeams, appendTeamTable, paintTeamText, readTeamChoice, renderHudTeamScore, renderTeamMenu,
@@ -14,6 +16,8 @@ import { appendLobbyTeams, appendTeamTable, paintTeamText, readTeamChoice, rende
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
+// Texto original de cada tecla que mostra o aviso de cópia
+const copyFeedback = new WeakMap();
 
 export class UI {
   constructor() {
@@ -310,6 +314,7 @@ export class UI {
     this._restoreMatchChoices(saved);
     this._bindSelectors();
     this._bindMenuSteps();
+    applyMenuTextures(document.querySelectorAll('.overlay'));
     this._updateMenuAppearanceLabel();
     this._updateMenuSelectedWeaponLabel();
     this._renderRulesCatalog();
@@ -420,9 +425,7 @@ export class UI {
         btn.className = `hub-card${slotIdx >= 0 ? ' selected' : ''}`;
         btn.dataset.startWeapon = id;
 
-        const icon = document.createElement('div');
-        icon.className = 'util-card-icon';
-        icon.textContent = u.icon || '💣';
+        const icon = createPixelEmoji(u.icon || '💣', 'util-card-icon');
 
         const name = document.createElement('span');
         name.className = 'hub-name';
@@ -496,7 +499,7 @@ export class UI {
 
       const iconBox = document.createElement('div');
       iconBox.className = 'rule-icon-box';
-      iconBox.textContent = rule.icon || '⚡';
+      iconBox.appendChild(createPixelEmoji(rule.icon || '⚡', 'rule-icon'));
 
       const body = document.createElement('div');
       body.className = 'rule-card-body';
@@ -528,7 +531,7 @@ export class UI {
     this._testRules = activeRules ? new Set(activeRules) : null;
     const infinite = this._testRules?.has('infinite_ammo') ?? false;
     if (this.el.btnTestInfiniteAmmo) {
-      this.el.btnTestInfiniteAmmo.textContent = `♾️ Munição infinita: ${infinite ? 'ligada' : 'desligada'}`;
+      this.el.btnTestInfiniteAmmo.textContent = `Munição infinita: ${infinite ? 'ligada' : 'desligada'}`;
       this.el.btnTestInfiniteAmmo.setAttribute('aria-pressed', String(infinite));
     }
     this._renderRulesCatalog();
@@ -553,7 +556,7 @@ export class UI {
     const extras = [head.id !== 'none' ? head.name : null, face.id !== 'none' ? face.name : null, vest.id !== 'none' ? vest.name : null].filter(Boolean);
     this.el.menuSelectedOutfitDesc.textContent = extras.length > 0 ? extras.join(' · ') : 'Visual padrão';
     if (this.el.menuSelectedOutfitImg) {
-      this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+      this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent');
     }
   }
 
@@ -576,7 +579,7 @@ export class UI {
       btn.className = `cust-card${active ? ' selected' : ''}`;
       btn.dataset.custValue = item.id;
 
-      const iconUrl = createCosmeticIconDataURL(tab, item.id, item.previewColor || item.hex || '#64748b');
+      const iconUrl = createCosmeticIconDataURL(tab, item.id, item.previewColor || item.hex || '#64748b', 'transparent');
       if (iconUrl) {
         const img = document.createElement('img');
         img.className = 'cust-icon';
@@ -644,6 +647,7 @@ export class UI {
       panels: this.el.menuScreen.querySelectorAll('[data-menu-panel]'),
       backButton: this.el.btnMenuBack,
       nextButton: this.el.btnMenuNext,
+      finishButton: this.el.btnCreate,
     });
     const rememberChoice = () => {
       this._updateMatchSummaries();
@@ -762,7 +766,7 @@ export class UI {
       if (this._onPreviewZoom) this._onPreviewZoom(e.deltaY > 0 ? 0.25 : -0.25);
     }, { passive: false });
 
-    this.el.custPreviewStage?.addEventListener('click', (e) => {
+    this.el.customizeOverlay?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-preview-angle]');
       if (btn && this._onPreviewSetAngle) {
         const a = btn.dataset.previewAngle;
@@ -1155,7 +1159,7 @@ export class UI {
     this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
     this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy');
-    this.el.btnPauseRulesCatalog.textContent = testMode ? '📜 Configurar Regras (T)' : '📜 Todas as Regras';
+    this._keyLabel(this.el.btnPauseRulesCatalog).textContent = testMode ? 'Configurar Regras (T)' : 'Todas as Regras';
     this.setActiveWeapon(weaponConfig);
     this.el.menuScreen.classList.add('hidden');
     this.el.lobbyOverlay?.classList.add('hidden');
@@ -1183,9 +1187,7 @@ export class UI {
         btn.dataset.hubWeapon = id;
         btn.dataset.hubCat = 'utility';
 
-        const icon = document.createElement('div');
-        icon.className = 'util-card-icon';
-        icon.textContent = u.icon || '💣';
+        const icon = createPixelEmoji(u.icon || '💣', 'util-card-icon');
 
         const nameEl = document.createElement('span');
         nameEl.className = 'hub-name';
@@ -1422,7 +1424,7 @@ export class UI {
 
     const icon = document.createElement('img');
     icon.className = 'lobby-player-icon';
-    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent');
     icon.alt = p.name;
 
     const name = document.createElement('strong');
@@ -1501,7 +1503,6 @@ export class UI {
       btn.type = 'button';
       btn.className = `map-card${this.selectedMap === opt.id ? ' selected' : ''}`;
       btn.dataset.mapOption = opt.id;
-      btn.style.borderTopColor = opt.accent;
 
       const thumb = document.createElement('img');
       thumb.className = 'map-card-thumb';
@@ -1542,7 +1543,6 @@ export class UI {
       if (myVote === opt.id) btn.classList.add('selected');
       if (opt.id === currentMapId) btn.classList.add('current-map');
       btn.dataset.voteMap = opt.id;
-      btn.style.borderTopColor = opt.accent;
 
       const thumb = document.createElement('img');
       thumb.className = 'map-card-thumb';
@@ -1560,7 +1560,10 @@ export class UI {
       badge.textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}`;
 
       head.append(title);
-      if (!secret) head.append(badge);
+
+      const mine = document.createElement('span');
+      mine.className = 'my-vote';
+      mine.textContent = 'SEU VOTO';
 
       const desc = document.createElement('small');
       desc.textContent = opt.id === currentMapId ? `${opt.summary} · Atual` : opt.summary;
@@ -1573,7 +1576,13 @@ export class UI {
       barBg.appendChild(barFill);
 
       btn.append(thumb, head, desc);
-      if (!secret) btn.append(barBg);
+      if (myVote === opt.id) btn.append(mine);
+      if (!secret) {
+        const voteRow = document.createElement('div');
+        voteRow.className = 'map-vote-row';
+        voteRow.append(barBg, badge);
+        btn.append(voteRow);
+      }
       this.el.mapVoteGrid.appendChild(btn);
     }
 
@@ -1601,7 +1610,7 @@ export class UI {
 
   setMusicEnabled(enabled) {
     if (this.el.btnToggleMusic) {
-      this.el.btnToggleMusic.textContent = enabled ? 'Música: Ligada (N)' : 'Música: Desligada (N)';
+      this._keyLabel(this.el.btnToggleMusic).textContent = enabled ? 'Música: Ligada (N)' : 'Música: Desligada (N)';
     }
     if (this.el.setMusicEnabled) {
       this.el.setMusicEnabled.checked = Boolean(enabled);
@@ -1705,11 +1714,11 @@ export class UI {
     if (result) {
       const { stage, winner, tie, mystery } = result;
       if (!winner) resultText = 'Sem decisão · Tudo mantido';
-      else {
+      else if (stage === BAN_WEAPON || CHAOS_RULES[winner]) {
         const label = stage === BAN_WEAPON ? '🚫 Banida' : stage === REMOVE_RULE ? '🗑️ Removida'
           : mystery ? '❔ Sorteada' : stage === 'automatic' ? '⚡ Nova regra' : '🏆 Ativada';
         const rObj = stage === BAN_WEAPON ? WEAPONS[winner] : CHAOS_RULES[winner];
-        const name = stage === BAN_WEAPON ? rObj.name : `${rObj?.icon || ''} ${rObj?.name || winner}`.trim();
+        const name = stage === BAN_WEAPON ? rObj.name : `${rObj.icon || ''} ${rObj.name}`.trim();
         resultText = `${label}: ${name}${tie ? ' (sorteio)' : ''}`;
       }
     }
@@ -1732,6 +1741,8 @@ export class UI {
     this.el.ruleVoteStatus.textContent = `${totalVotes}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : hint}`;
     this.el.ruleVoteGrid.replaceChildren(...state.options.map((id, index) => {
       const rule = banStage ? WEAPONS[id] : CHAOS_RULES[id];
+      // Id de outra versão do jogo: sem cartão, mas os outros mantêm o número da tecla.
+      if (!rule) return null;
       const accent = banStage ? '#ef4444' : (rule.accent || '#a855f7');
 
       const button = document.createElement('button');
@@ -1753,7 +1764,7 @@ export class UI {
         img.alt = rule.name;
         iconBox.appendChild(img);
       } else {
-        iconBox.textContent = rule.icon || '⚡';
+        iconBox.appendChild(createPixelEmoji(rule.icon || '⚡', 'rule-icon'));
       }
 
       const body = document.createElement('div');
@@ -1764,7 +1775,7 @@ export class UI {
 
       const keyBadge = document.createElement('span');
       keyBadge.className = 'rule-key-badge';
-      keyBadge.textContent = index < 4 ? `[${index + 1}]` : '•';
+      keyBadge.textContent = index < 4 ? String(index + 1) : '';
 
       const title = document.createElement('strong');
       title.textContent = rule.name;
@@ -1773,7 +1784,7 @@ export class UI {
       tag.className = 'rule-tag-pill';
       tag.textContent = banStage ? 'BANIR' : (rule.tag || 'CAOS');
 
-      topRow.append(keyBadge, title, tag);
+      topRow.append(title, tag);
 
       const description = document.createElement('p');
       description.className = 'rule-card-desc';
@@ -1783,12 +1794,14 @@ export class UI {
       foot.className = 'rule-card-foot';
 
       const votesLabel = document.createElement('small');
-      votesLabel.textContent = state.activeRules.includes(id) ? 'Já ativa' : 'Votos ocultos';
+      votesLabel.textContent = id === picked ? 'SEU VOTO' : state.activeRules.includes(id) ? 'Já ativa' : 'Votos ocultos';
+      votesLabel.classList.toggle('my-vote', id === picked);
       foot.append(votesLabel);
       body.append(topRow, description, foot);
+      if (index < 4) button.append(keyBadge);
       button.append(iconBox, body);
       return button;
-    }));
+    }).filter(Boolean));
     this.el.ruleVoteGrid.scrollTop = previousScroll;
   }
 
@@ -1888,7 +1901,7 @@ export class UI {
     if (this.el.matchEndStatus) {
       const reason = winnerId ? 'Gun Game concluído!' : 'Tempo esgotado!';
       this.el.matchEndStatus.textContent = isHost
-        ? `${reason} Clique em Jogar Novamente para votar o próximo mapa.`
+        ? `${reason} Clique em Votar Mapa para votar o próximo mapa.`
         : `${reason} Aguardando o Host iniciar a próxima partida...`;
     }
   }
@@ -1911,10 +1924,10 @@ export class UI {
     this._lastRuleReqCooldownSecs = secs;
     if (secs > 0) {
       const label = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-      this.el.btnPauseRuleVote.textContent = `Pedir Nova Regra (${label})`;
+      this._keyLabel(this.el.btnPauseRuleVote).textContent = `Pedir Nova Regra (${label})`;
       this.el.btnPauseRuleVote.disabled = true;
     } else {
-      this.el.btnPauseRuleVote.textContent = 'Chamar Votação de Regras (T)';
+      this._keyLabel(this.el.btnPauseRuleVote).textContent = 'Chamar Votação de Regras (T)';
       this.el.btnPauseRuleVote.disabled = false;
     }
   }
@@ -2342,14 +2355,24 @@ export class UI {
     this.el.onlineCount.textContent = `${list.length} ONLINE`;
   }
 
+  // A tecla tem um ícone: só o texto muda.
+  _keyLabel(button) {
+    return button.querySelector('span') ?? button;
+  }
+
   _copyText(text, targetEl, feedback) {
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(text).then(() => {
-      const prev = targetEl.textContent;
-      targetEl.textContent = feedback;
-      setTimeout(() => {
-        targetEl.textContent = prev === feedback ? '' : prev;
+      const label = this._keyLabel(targetEl);
+      const pending = copyFeedback.get(label);
+      clearTimeout(pending?.timer);
+      const original = pending ? pending.original : label.textContent;
+      label.textContent = feedback;
+      const timer = setTimeout(() => {
+        copyFeedback.delete(label);
+        label.textContent = original;
       }, 1500);
+      copyFeedback.set(label, { original, timer });
     }).catch(() => {});
   }
 }
