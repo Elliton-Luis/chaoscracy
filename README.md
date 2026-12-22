@@ -1,4 +1,4 @@
-# Chaos Democracy — FPS Multiplayer P2P Retrô
+# Chaoscracy — FPS Multiplayer P2P Retrô
 
 Base reutilizável de FPS multiplayer 3D executada diretamente no navegador, com estética low-poly retrô inspirada em PS1 e Quake, foco em alto desempenho e arquitetura desacoplada.
 

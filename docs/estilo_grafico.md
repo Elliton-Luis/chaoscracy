@@ -1,6 +1,6 @@
 # Estilo gráfico: texturas e serrilhado
 
-Este documento registra como o visual retrô do Chaos Democracy foi feito. O serrilhado e os pixels aparentes são parte intencional da identidade visual. Ao reutilizar este estilo em outro jogo, preserve a combinação dos elementos abaixo e compare o resultado em movimento, não apenas em imagens paradas.
+Este documento registra como o visual retrô do Chaoscracy foi feito. O serrilhado e os pixels aparentes são parte intencional da identidade visual. Ao reutilizar este estilo em outro jogo, preserve a combinação dos elementos abaixo e compare o resultado em movimento, não apenas em imagens paradas.
 
 ## Visão geral
 

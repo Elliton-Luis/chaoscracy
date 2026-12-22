@@ -650,6 +650,13 @@ html, body {
   padding-bottom: 10px;
 }
 
+.brand-logo {
+  display: block;
+  width: min(100%, 440px);
+  height: auto;
+  margin: 0 auto;
+}
+
 h1 {
   font-size: 34px;
   font-weight: 900;
