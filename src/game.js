@@ -11,9 +11,10 @@ import { PracticeChallenges } from './practice_challenges.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
 import { ObjectiveController } from './objective_controller.js';
 import { TeamController } from './team_controller.js';
+import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
 import { teamName } from './team_view.js';
-import { adjustChaosMovement, modifyChaosDamage } from './extra_chaos.js';
+import { adjustChaosMovement, getLovePull, getRicochetLimit, isBlinkHidden, modifyChaosDamage, trimBouncePoints } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
 import { CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, CRYSTAL_BOSS_NAME, GHOST_ID } from './company.js';
@@ -31,7 +32,7 @@ const TEAM_NOTICE_MS = 4000;
 
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
-  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.TEAM_STATE, MSG.PING, MSG.PONG,
+  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.TEAM_STATE, MSG.PARTY_STATE, MSG.PING, MSG.PONG,
 ]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
@@ -110,6 +111,11 @@ const _meleeRay = new THREE.Raycaster();
 const _tmpVecA = new THREE.Vector3();
 const _tmpVecB = new THREE.Vector3();
 const _tmpMat3 = new THREE.Matrix3();
+const BLINK_REVEAL_MS = 1500;
+const BLINK_DUST_INTERVAL_MS = 400;
+const BLINK_DUST_MIN_SPEED = 2;
+const DEAD_CURSES = ['float', 'mustard', 'slip', 'startle'];
+const CURSE_NOTICE_MS = 2000;
 const MAX_PHYSICS_SUBSTEPS = 4;
 
 export class Game {
@@ -257,6 +263,10 @@ export class Game {
 
   get teams() {
     return this._teamController ??= new TeamController(this);
+  }
+
+  get party() {
+    return this._partyController ??= new PartyController(this);
   }
 
   _loadSettings() {
@@ -879,6 +889,7 @@ export class Game {
     this._resetRuleRound();
     this._gameTimeMs = 0;
     this._teamNoticeUntil = 0;
+    this._curseNotice = null;
     this._nextSpawnSlot = 1;
     this._hostLastShotTime.clear();
     this._hostAmmo.clear();
@@ -973,7 +984,7 @@ export class Game {
   }
 
   _setAiming(aiming) {
-    const next = Boolean(aiming && this.localPlayer?.alive && !this._chaosEffects.noAds);
+    const next = Boolean(aiming && this.localPlayer?.alive);
     if (this._isAiming === next) return;
     this._isAiming = next;
     if (this.localPlayer) this.localPlayer.isAiming = next;
@@ -1710,9 +1721,7 @@ export class Game {
     const previous = this._chaosEffects;
     const effects = getChaosEffects(activeRules, { unrestrictedWeapons: this._isTestMode });
     this._chaosEffects = effects;
-    this.weapon.setChaosHandling(effects.reloadMult ?? 1, Boolean(effects.wildSpread));
-    if (previous.reloadMult !== effects.reloadMult) this._hostAmmo.clear();
-    if (effects.noAds) this._setAiming(false);
+    this.party.apply(effects);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(effects.infiniteAmmo));
     const bansChanged = this._bannedWeapons.size !== bannedWeapons.length || bannedWeapons.some((id) => !this._bannedWeapons.has(id));
     if (bansChanged) {
@@ -1730,14 +1739,15 @@ export class Game {
       EYE_HEIGHT: PLAYER.EYE_HEIGHT * bodyScale,
       CROUCH_EYE_HEIGHT: PLAYER.CROUCH_EYE_HEIGHT * bodyScale,
       RADIUS: PLAYER.RADIUS * bodyScale,
-      anchorCrouch: effects.anchorCrouch,
+      flapWings: effects.flapWings,
       doubleJump: effects.doubleJump,
       diveGravity: effects.diveGravity,
       sprintJumpLaunch: effects.sprintJumpLaunch,
-      noAirSteering: effects.noAirSteering,
     };
     this.world.setChaosIce(Boolean(effects.ice));
     this.world.setChaosBlackout(Boolean(effects.blackout));
+    // Compila de uma vez os materiais com a lanterna, para não travar durante o combate.
+    if (effects.blackout && !previous.blackout) this.renderer?.compile?.(this.scene, this.camera);
     this.world.setHurricane(Boolean(effects.hurricane));
     this._companyRoster = companyRoster;
     this.world.setCompanyRoster(companyRoster, this.players);
@@ -1756,18 +1766,17 @@ export class Game {
       if (this.localPlayer && weaponId !== this.weapon.config.id) this._switchLocalWeapon(weaponId);
       if (this.localPlayer) this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     }
-    this.ui.setChaosWeaponRestriction(Boolean(effects.forcedWeapon) || this.objective.limitsWeapons, Boolean(effects.confiscate));
+    this.ui.setChaosWeaponRestriction(Boolean(effects.forcedWeapon) || this.objective.limitsWeapons);
     for (const player of this.players.values()) this._applyPlayerChaosEffects(player);
-    if (this._localDeathRagdoll?.meshGroup) this._localDeathRagdoll.meshGroup.visible = !effects.invisible;
   }
 
   _applyPlayerChaosEffects(player) {
     if (player.isLocal) return;
-    const { forcedWeapon, invisible, headScale, playerScale } = this._chaosEffects;
+    const { forcedWeapon, headScale, playerScale } = this._chaosEffects;
     for (const category of Object.keys(player.loadout)) {
       player.loadout[category] = this._replaceBannedWeapon(player.loadout[category]);
     }
-    player.chaosInvisible = Boolean(invisible);
+    this._updateBlink(player);
     player.chaosHeadScale = headScale ?? 1;
     player.chaosBodyScale = playerScale ?? 1;
     player.meshGroup.visible = !player.chaosInvisible && (player.alive || Boolean(player.ragdoll?.active));
@@ -1780,6 +1789,27 @@ export class Game {
     } else if (this._bannedWeapons.has(player.weaponId)) {
       player.setWeaponModel(this._replaceBannedWeapon(player.weaponId));
     }
+  }
+
+  // Cada máquina calcula o Pisca-Pisca com o próprio relógio; morto nunca some.
+  _updateBlink(player) {
+    const hidden = Boolean(this._chaosEffects?.invisible) && player.alive &&
+      isBlinkHidden(player.id, this._gameTimeMs, player.oddStatus?.blinkShownUntil);
+    if (!hidden && !player.chaosInvisible) return;
+    player.chaosInvisible = hidden;
+    player.meshGroup.visible = !hidden && !player.cloakInvisible && (player.alive || Boolean(player.ragdoll?.active));
+  }
+
+  _leaveBlinkDust(player) {
+    if (!player.chaosInvisible || Math.hypot(player.vx, player.vz) < BLINK_DUST_MIN_SPEED) return;
+    if (this._gameTimeMs < (player.oddStatus.nextDustAt ?? 0)) return;
+    player.oddStatus.nextDustAt = this._gameTimeMs + BLINK_DUST_INTERVAL_MS;
+    this.world.addSmokePuff({ x: player.x, y: player.y + 0.1, z: player.z },
+      { color: 0xbfa98a, startScale: 0.25, endScale: 0.7, duration: 0.5 });
+  }
+
+  _revealBlinking(player) {
+    if (this._chaosEffects?.invisible && player?.alive) player.oddStatus.blinkShownUntil = this._gameTimeMs + BLINK_REVEAL_MS;
   }
 
   _replaceBannedWeapon(weaponId) {
@@ -1910,6 +1940,7 @@ export class Game {
       this.net.broadcastEvent({ type: MSG.PLAYER_LEFT, id: peerId });
       this.objective.removePlayer(peerId);
       this.teams.leave(peerId);
+      this.party.playerLeft(peerId);
       if (this._ruleRound.open) {
         this._ruleRound.votes.delete(peerId);
         this._hostUpdateRuleVote();
@@ -2140,6 +2171,13 @@ export class Game {
 
       case MSG.TEAM_STATE: {
         this.teams.receive(msg.state);
+        break;
+      }
+
+      case MSG.PARTY_STATE:
+      case MSG.PARTY_WARP:
+      case MSG.PARTY_METEOR: {
+        this.party.receive(msg);
         break;
       }
 
@@ -2375,7 +2413,7 @@ export class Game {
     }
 
     // Se passou tempo suficiente desde o último disparo, assume que recarregou
-    const reloadMs = weaponCfg.reloadTime * (this._chaosEffects.reloadMult ?? 1) * 900;
+    const reloadMs = weaponCfg.reloadTime * 900;
     if (now - last >= reloadMs) {
       state.ammo = weaponCfg.magSize;
       state.reloadUntil = 0;
@@ -2413,8 +2451,11 @@ export class Game {
     // Disparar encerra imediatamente a proteção de respawn do atirador
     shooter.spawnProtectionTimer = 0;
     this._markChaosShooter(shooter);
+    this._forgiveRecoil(shooter.id, weaponCfg);
 
-    const pellets = Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [];
+    const bounceLimit = getRicochetLimit(weaponCfg, this._chaosEffects);
+    const pellets = (Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [])
+      .map((p) => trimBouncePoints(p, bounceLimit));
     const sparkPerPellet = weaponCfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
       if (weaponCfg.isFlamethrower) {
@@ -2438,7 +2479,7 @@ export class Game {
     this.audio.playShoot(false, weaponCfg.soundProfile, msg.origin || shooter);
 
     if (this.isHost) {
-      this.net.broadcastEvent({ ...msg, shooterId }, peerId);
+      this.net.broadcastEvent({ ...msg, shooterId, pellets }, peerId);
       this._hostResolveShotDamage(shooterId, weaponCfg, pellets);
     }
   }
@@ -2458,6 +2499,7 @@ export class Game {
     if (weaponCfg.isThrowingKnife) shooter.playRemoteKnifeThrow();
     else shooter.triggerMuzzleFlash();
     this._markChaosShooter(shooter);
+    this._forgiveRecoil(shooter.id, weaponCfg);
     this.audio.playShoot(false, weaponCfg.soundProfile || 'rocket', msg.origin || shooter);
 
     this.world.spawnRocket({
@@ -2760,6 +2802,7 @@ export class Game {
       this.world.addWindBurst(msg.point, radius, weaponCfg.tracerColor);
       this.audio.playWindBurst(dist < 22, true, msg.point);
       for (const impulse of msg.impulses || []) {
+        this.party.shoved(impulse.playerId);
         const target = this.players.get(impulse.playerId);
         if (!target?.alive || (target !== local && !target.isDummy)) continue;
         target.vx += impulse.x;
@@ -2782,6 +2825,7 @@ export class Game {
       if (msg.pullCenter) {
         this.world.addSmokePuff(msg.pullCenter, { color: weaponCfg.tracerColor, startScale: 2.5, endScale: 0.6, duration: weaponCfg.pullDuration, maxOpacity: 0.9, vy: 0 });
         for (const playerId of msg.pulled || []) {
+          this.party.shoved(playerId);
           const target = this.players.get(playerId);
           if (!target?.alive || (target !== local && !target.isDummy)) continue;
           target.gravityPull = { center: msg.pullCenter, until: this._gameTimeMs + weaponCfg.pullDuration * 1000, cfg: weaponCfg };
@@ -2821,6 +2865,7 @@ export class Game {
     const target = this.players.get(playerId);
     if (!target?.alive) return;
     target.warpId = id;
+    this.party.teleported(playerId);
     Object.assign(target, landing, { vx: 0, vy: 0, vz: 0, grounded: false });
     this.interpolator.clearPlayer(playerId);
     target.syncVisuals();
@@ -2857,7 +2902,7 @@ export class Game {
     this.net.broadcastEvent(msg);
   }
 
-  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs }) {
+  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom }) {
     const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
     if (removed) {
       for (const { id, group, point } of removed) {
@@ -2913,6 +2958,8 @@ export class Game {
     }
     const duration = { float: 1100, mustard: 2000, startle: 1000, slip: 2500 }[kind];
     if (duration) p.oddStatus[kind] = this._gameTimeMs + duration;
+    if (curseFrom && p === this.localPlayer) this._showCurseNotice(curseFrom);
+    if (impulse) this.party.shoved(p.id);
     if (p === this.localPlayer || p.isDummy) {
       if (kind === 'float' || kind === 'rhythm') {
         p.vy = Math.max(p.vy, kind === 'float' ? 5.4 : 8.4);
@@ -3154,7 +3201,7 @@ export class Game {
       return;
     }
     const debtHit = weaponNameOverride === 'Boleto de Sangue';
-    if (!debtHit) damage = modifyChaosDamage(damage, this._chaosEffects, attacker, victim, isHead, WEAPONS[weaponId]);
+    if (!debtHit) damage = modifyChaosDamage(damage, this._chaosEffects, attacker, victim);
     if (attackerId !== victimId && victim.guard?.until > this._gameTimeMs) damage *= victim.guard.damageMult;
     if (weaponId !== 'mark_pistol' && victim.weaponMark?.attackerId === attackerId && victim.weaponMark.until > this._gameTimeMs) {
       damage += WEAPONS.mark_pistol.mark.bonusDamage;
@@ -3280,6 +3327,30 @@ export class Game {
     this.net.broadcastEvent(deathEvent);
     this.teams.recordKill(attacker, victim);
     this.objective.recordKill({ attackerId: deathEvent.attackerId, victimId: victim.id, ...killSource });
+    this._hostCurseKiller(victim, attacker);
+    this.party.playerDied(victim.id, attacker?.id);
+  }
+
+  _hostCurseKiller(victim, killer) {
+    if (!this._chaosEffects.deadCurse || !killer?.alive || killer === victim || areAllies(killer, victim)) return;
+    const kind = DEAD_CURSES[Math.floor(Math.random() * DEAD_CURSES.length)];
+    this._emitOddWeaponEffect({ kind, targetId: killer.id, curseFrom: victim.id });
+  }
+
+  _showCurseNotice(deadId) {
+    const text = `🪦 Praga de ${this.players.get(deadId)?.name ?? 'um defunto'}!`;
+    this.ui.setNetworkStatus(text);
+    this._teamNoticeUntil = this._gameTimeMs + CURSE_NOTICE_MS;
+    this._curseNotice = { text, until: this._teamNoticeUntil };
+  }
+
+  _clearCurseNotice() {
+    const notice = this._curseNotice;
+    if (!notice || this._gameTimeMs < notice.until) return;
+    this._curseNotice = null;
+    // Um aviso mais novo muda o prazo ou o texto; nesse caso a linha já não é da praga.
+    const shown = this.ui.el?.hudNetStatus?.textContent;
+    if (this._teamNoticeUntil === notice.until && (shown === undefined || shown === notice.text)) this.ui.setNetworkStatus('');
   }
 
   _applyHealthUpdate({ playerId, health }) {
@@ -3309,6 +3380,8 @@ export class Game {
     const victim = this.players.get(msg.victimId);
     if (!victim) return;
     victim.health = msg.health;
+    this._revealBlinking(victim);
+    this.party.shoved(victim.id);
     if (msg.savedBySecondChance) {
       this.world.addWindBurst({ x: victim.x, y: victim.y + 0.9, z: victim.z }, 1.3, 0x86efac);
     }
@@ -3384,6 +3457,8 @@ export class Game {
       victim.z = msg.swapPos.vz;
       this.interpolator.clearPlayer(attacker.id);
       this.interpolator.clearPlayer(victim.id);
+      this.party.teleported(attacker.id);
+      this.party.teleported(victim.id);
     }
   }
 
@@ -3413,6 +3488,7 @@ export class Game {
     victim.oddSkillReady?.clear?.();
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
+    this.party.showDeath(msg, victim);
 
     // Direção e força do empurrão para o ragdoll mole e zuado!
     const pushDir = attacker && attacker.id !== victim.id
@@ -3432,7 +3508,7 @@ export class Game {
       const isIce = Boolean(this.mapData?.icePhysics || this._chaosEffects.ice);
       if (victim.id !== this.localPlayer?.id) {
         victim.startRagdoll(pushDir, ragdollPower, isIce);
-      } else if (!this._chaosEffects.invisible) {
+      } else {
         this._spawnLocalDeathRagdoll(victim, pushDir, ragdollPower, isIce);
       }
     }
@@ -3498,6 +3574,7 @@ export class Game {
     if (player === this.localPlayer && this._isTestMode && !msg.practiceRetry) this.practiceChallenges?.resetCourse();
     player.practiceBot?.reset();
     player.setAlive(true);
+    this.party.teleported(player.id);
     this.interpolator.clearPlayer(player.id);
     this._refreshScoreboard();
 
@@ -3632,6 +3709,7 @@ export class Game {
           this.objective.updateLeaderMarker();
           this.objective.zone.updateView();
           this.world.playerShadows.update(this.players, this.world.findGroundBelow);
+          this.world.updateLanterns?.(this.camera, this.players.values());
           this._updateFirstPersonWeaponSprite(frameDt);
           this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId), this.camera.quaternion);
           this._updateCompanyBossHud();
@@ -3732,7 +3810,7 @@ export class Game {
     const { dx, dy } = this.input.consumeLookDelta();
     const adsMult = this.settings.adsSensitivity || 1;
     const aimMult = !this._isAiming ? 1 : (this.weapon.config.hasScope ? 0.35 : 0.62) * adsMult;
-    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult * (this._chaosEffects.invertLook ? -1 : 1);
+    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult;
 
     if (dx !== 0 || dy !== 0) {
       this.localPlayer.yaw -= dx * sens;
@@ -3782,10 +3860,15 @@ export class Game {
     const local = this.localPlayer;
     if (!local || this._ruleVoteOpen) return;
     this._gameTimeMs += dt * 1000;
+    this._clearCurseNotice();
     this.world.stepHurricane(dt);
+    // Na luz vermelha da Batatinha o jogador precisa conseguir parar: sem gelo, vento ou puxão.
+    const redLight = this.party?.state?.light?.phase === 'red';
+    const lovePull = this._chaosEffects.loveMagnet && !redLight;
+    const slipFriction = redLight ? 1 : 0.07;
     const surfaceOpts = {
-      applyWind: this.world.hurricane ? (body, step) => this.world.applyPlayerWind(body, step) : null,
-      friction: Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
+      applyWind: this.world.hurricane && !redLight ? (body, step) => this.world.applyPlayerWind(body, step) : null,
+      friction: redLight ? 1 : Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
       arenaHalfSize: this.mapData.size / 2,
       groundHoles: this.mapData.groundHoles,
       stickyWalls: this._chaosEffects.stickyWalls,
@@ -3837,7 +3920,9 @@ export class Game {
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
       if (localGlued) moveInput.speedMult *= local.glueSpeedMult;
       if (overdriveMs > 0) moveInput.speedMult *= local.oddStatus.overdrive.speedBoost;
+      moveInput.speedMult *= this.party.speedFactor(local.id);
       adjustChaosMovement(moveInput, this._chaosEffects, this._gameTimeMs);
+      if (lovePull) Object.assign(moveInput, getLovePull(local, this.players.values(), this.world.getColliders()));
       this._stepGravityPull(local, dt);
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
@@ -3860,7 +3945,7 @@ export class Game {
         (local.oddStatus.slip > this._gameTimeMs || local.oddStatus.float > this._gameTimeMs || local.oddStatus.levitate > this._gameTimeMs)
           ? {
             ...surfaceOpts,
-            friction: local.oddStatus.slip > this._gameTimeMs ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
+            friction: local.oddStatus.slip > this._gameTimeMs ? Math.min(slipFriction, surfaceOpts.friction) : surfaceOpts.friction,
             gravityMult: local.oddStatus.float > this._gameTimeMs ? 0.18 : 1,
             levitating: local.oddStatus.levitate > this._gameTimeMs,
           }
@@ -4025,7 +4110,7 @@ export class Game {
             const floating = player.oddStatus.float > this._gameTimeMs;
             const opts = slip || floating || levitating ? {
               ...surfaceOpts,
-              friction: slip ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
+              friction: slip ? Math.min(slipFriction, surfaceOpts.friction) : surfaceOpts.friction,
               gravityMult: floating ? 0.18 : 1,
               levitating,
             } : surfaceOpts;
@@ -4033,8 +4118,12 @@ export class Game {
               autoJump: this._chaosEffects.autoJump,
               noJump: player.oddStatus.mustard > this._gameTimeMs,
               speedMult: (player.gluedUntil > this._gameTimeMs ? player.glueSpeedMult : 1) *
-                (player.oddStatus.overdrive?.until > this._gameTimeMs ? player.oddStatus.overdrive.speedBoost : 1),
+                (player.oddStatus.overdrive?.until > this._gameTimeMs ? player.oddStatus.overdrive.speedBoost : 1) *
+                this.party.speedFactor(player.id),
             }) ?? { moveX: 0, moveZ: 0 };
+            if (lovePull && player.practiceBot) {
+              Object.assign(input, getLovePull(player, this.players.values(), this.world.getColliders()));
+            }
             stepPlayerPhysics(player, input, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), opts);
           }
         }
@@ -4101,6 +4190,7 @@ export class Game {
       this.world.company.step(dt, this.world, this.players, (victim, damage) =>
         this._hostProcessHit(null, victim.id, damage, false, false, null, CRYSTAL_BOSS_NAME));
     }
+    this.party.step();
 
     // Atualiza mísseis/RPGs voando no ar (com fumaça na cauda e detecção de impacto)
     this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId) => {
@@ -4180,7 +4270,7 @@ export class Game {
   // ---- Granada (G), Flashbang (F), Bomba de Recursão (Q) e Molotov (C) ----
 
   _throwGrenade(grenadeId) {
-    if (this._chaosEffects.forcedWeapon || this._chaosEffects.confiscate || this.objective.limitsWeapons) return;
+    if (this._chaosEffects.forcedWeapon || this.objective.limitsWeapons) return;
     const cfg = GRENADES[grenadeId];
     const local = this.localPlayer;
     if (!cfg || !local?.alive) return;
@@ -4240,7 +4330,7 @@ export class Game {
     if (this._chaosEffects.forcedWeapon) return;
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
-    if (!cfg || (this._chaosEffects.confiscate && cfg.id !== 'mgl')) return;
+    if (!cfg) return;
     if (this.isHost && this.objective.limitsWeapons && cfg.id !== 'mgl') return;
     if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher', shooterId) ||
       (this.isHost && this.players.get(shooterId)?.weaponId !== 'grenade_launcher'))) return;
@@ -4714,6 +4804,7 @@ export class Game {
       this.world.addSmokePuff(msg.point, { color: msg.color || 0x38bdf8, startScale: 1.2, endScale: 4.2, duration: 0.45, maxOpacity: 0.8, vy: 0.5 });
       this.audio.playWindBurst(dist < 22, true, msg.point);
       for (const impulse of msg.impulses || []) {
+        this.party.shoved(impulse.playerId);
         const target = this.players.get(impulse.playerId);
         if (!target?.alive || (target !== local && !target.isDummy)) continue;
         target.vx += impulse.x;
@@ -4814,6 +4905,7 @@ export class Game {
 
     const isHeavy = cfg.swingType === 'heavy';
     local.triggerMeleeSwing(cfg.swingType, isSkill);
+    this._revealBlinking(local);
     this._cameraKick = Math.min(0.1, this._cameraKick + (cfg.cameraKick || 0.02) * (isSkill ? 1.5 : 1));
 
     if (cfg.soundProfile === 'chainsaw') {
@@ -5088,6 +5180,7 @@ export class Game {
 
     attacker.spawnProtectionTimer = 0;
     attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
+    this._revealBlinking(attacker);
 
     if (cfg.soundProfile === 'chainsaw') {
       this.audio.playChainsaw(Boolean(msg.isSkill), msg.origin || attacker);
@@ -5285,8 +5378,9 @@ export class Game {
     }
 
     // Impulso físico das armas pesadas (dá pra voar com a Minigun mirando pro chão e dar saltões com Bazuca/RPG!)
-    const imp = Math.max(cfg.recoilImpulse ?? 0, this._chaosEffects.recoil && !cfg.isThrowingKnife ? 8 : 0);
+    const imp = this._recoilImpulse(cfg);
     if (imp > 0) {
+      this.party.shoved(local.id);
       local.vx -= _shotDir.x * imp;
       local.vy -= _shotDir.y * imp;
       local.vz -= _shotDir.z * imp;
@@ -5388,7 +5482,9 @@ export class Game {
       this.world.spatialGrid || this.world.getSolidMeshes(),
       targetMeshes,
       this._isAiming,
-      rocketMeshes
+      rocketMeshes,
+      null,
+      getRicochetLimit(cfg, this._chaosEffects)
     );
 
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
@@ -5422,14 +5518,25 @@ export class Game {
     this.ui.setCompanyBossHealth(company?.bossEnabled ? company.hp : 0, CRYSTAL_BOSS_HEALTH);
   }
 
+  _recoilImpulse(cfg) {
+    return Math.max(cfg.recoilImpulse ?? 0, this._chaosEffects.recoil && !cfg.isThrowingKnife ? 8 : 0);
+  }
+
+  // O recuo do convidado é calculado na máquina dele: o host só renova a tolerância.
+  _forgiveRecoil(shooterId, cfg) {
+    if (this._recoilImpulse(cfg) > 0) this.party.shoved(shooterId);
+  }
+
   _markChaosShooter(shooter) {
+    this._revealBlinking(shooter);
     if (this._chaosEffects.traceShooter && shooter?.alive) shooter.oddStatus.shotTrace = this._gameTimeMs + 3000;
   }
 
   _drawWeaponTracer(from, pellet, cfg) {
     let start = from;
-    if (cfg.ricochetBounces && Array.isArray(pellet.bouncePoints)) {
-      for (const bounce of pellet.bouncePoints.slice(0, cfg.ricochetBounces)) {
+    const bounceLimit = getRicochetLimit(cfg, this._chaosEffects);
+    if (bounceLimit && Array.isArray(pellet.bouncePoints)) {
+      for (const bounce of pellet.bouncePoints.slice(0, bounceLimit)) {
         if (!bounce || !Number.isFinite(bounce.x) || !Number.isFinite(bounce.y) || !Number.isFinite(bounce.z)) continue;
         this.world.addTracer(start, bounce, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
         this.world.addImpactSparks(bounce, null, cfg.tracerColor, 4);
@@ -5497,6 +5604,8 @@ export class Game {
         p.isAiming = Boolean(sampled.aiming);
       }
       p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
+      this._updateBlink(p);
+      this._leaveBlinkDust(p);
       p.updateVisuals(dt, false, null, camPos);
 
       if (p.nameTag || p.spotMarker) {

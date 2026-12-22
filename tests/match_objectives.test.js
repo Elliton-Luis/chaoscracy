@@ -18,7 +18,7 @@ import { World } from '../src/world.js';
 
 const ORDER = ['minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun', 'crossbow',
   'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'knife'];
-const EXCLUDED = ['rocket_fiesta', 'knives_only', 'pistols_only', 'random_weapon_kill', 'ban_weapon'];
+const EXCLUDED = ['rocket_fiesta', 'knives_only', 'random_weapon_kill', 'ban_weapon'];
 
 // ---- Dublês ----
 

@@ -41,6 +41,9 @@ export const MSG = {
   PONG: 'pong',
   TEAM_STATE: 'team_state',
   ROOM_FULL: 'room_full',
+  PARTY_STATE: 'party_state',
+  PARTY_WARP: 'party_warp',
+  PARTY_METEOR: 'party_meteor',
 };
 
 export const ROOM_MODES = {

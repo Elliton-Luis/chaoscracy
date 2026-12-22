@@ -55,7 +55,21 @@ O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulh
 
 No início do round (e a cada troca de mapa), a partida congela para uma votação de até 15 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 
-Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, munição infinita, só faca e só pistola. Em geral, a vencedora substitui a anterior. Se **Acumular todas as regras de agora em diante** vencer, as regras já ativas ficam e as próximas vencedoras se somam a elas até o fim do round. Só faca e só pistola se substituem entre si.
+Entre as regras: chão de gelo, paredes grudentas, Pisca-Pisca, Apagão de Lanterna, munição infinita e só faca. Em geral, a vencedora substitui a anterior. Se **Acumular todas as regras de agora em diante** vencer, as regras já ativas ficam e as próximas vencedoras se somam a elas até o fim do round. As regras que impõem uma arma se substituem entre si.
+
+Regras para agitar a sala:
+
+- **Batatinha Frita 1, 2, 3:** na luz vermelha, quem se mexe perde vida.
+- **Dança das Cadeiras:** a cada 20 s, os jogadores trocam de lugar.
+- **Previsão: Meteoro:** caem meteoros. Saia do círculo ou fique embaixo de um teto.
+- **Sinuca de Bala:** a bala quica até 3 vezes nas paredes. Arma com vários projéteis por tiro quica 1 vez.
+- **Ônibus Sem Freio:** quem para por 2 s perde vida até voltar a correr.
+- **Praga do Defunto:** quem elimina um rival leva uma praga sorteada.
+- **Batata Quente:** encoste em outro jogador para passar a bomba antes da explosão.
+- **Amor à Primeira Vista:** você é puxado para o jogador mais próximo que consegue ver.
+- **Galinha Voadora:** aperte pulo no ar para bater asas.
+- **Pisca-Pisca:** todos aparecem e somem a cada 1 s. Quem atira, golpeia ou sofre dano aparece por 1,5 s.
+- **Apagão de Lanterna:** o mapa fica em noite. Cada um tem uma lanterna. Agache para apagar a sua.
 
 **Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 15 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas e libera granadas de fragmentação, flashes, bombas de recursão e Molotovs, com apenas um intervalo curto entre arremessos.
 

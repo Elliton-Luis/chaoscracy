@@ -1233,3 +1233,27 @@ h2 {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.08); }
 }
+
+/* Avisos dos eventos de grupo: abaixo do placar e acima da mira. */
+.party-banner {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre;
+  text-align: center;
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+  text-shadow: 0 2px 0 #000, 0 0 6px #000;
+}
+
+/* Janela estreita: o aviso não pode cobrir o painel de regras nem a mira. */
+@media (max-width: 1200px) {
+  .party-banner {
+    top: 35%;
+    font-size: 18px;
+  }
+}

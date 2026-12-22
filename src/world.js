@@ -19,6 +19,7 @@ import { getMapVisual } from './map_visuals.js';
 import { createGroundSurface } from './ground_surface.js';
 import { createHorizon } from './map_horizon.js';
 import { PlayerShadows } from './player_shadows.js';
+import { Lanterns } from './lanterns.js';
 
 // Trecho máximo que um projétil percorre antes de conferir acertos de novo (m).
 const MAX_ROCKET_PART_DISTANCE = 0.75;
@@ -36,6 +37,8 @@ const _mat = new THREE.Matrix4();
 const _color = new THREE.Color();
 const _zAxis = new THREE.Vector3(0, 0, 1);
 const _zNeg = new THREE.Vector3(0, 0, -1);
+
+const BLACKOUT_LIGHT_SCALE = 0.35;
 
 export class World {
   constructor(scene, mapData) {
@@ -91,7 +94,7 @@ export class World {
     this.skyDome = skyDome;
     this.baseSky = this.scene.background;
     this.baseFog = this.scene.fog;
-    this.blackoutFog = new THREE.Fog(0x090a0e, 2, 13);
+    this.blackoutFog = new THREE.Fog(0x101a36, 12, 45);
     this.companyFog = new THREE.Fog(0x24243b, size * 0.19, size * 0.95);
     this._freezeStatic(skyDome);
     this.horizon = createHorizon(this.visual, size);
@@ -741,7 +744,18 @@ export class World {
 
   setChaosBlackout(active) {
     this._blackoutActive = active;
+    if (active) this.lanterns ??= new Lanterns(this.scene);
+    else this._removeLanterns();
     this.updateAtmosphere();
+  }
+
+  updateLanterns(camera, players) {
+    this.lanterns?.update(camera, players);
+  }
+
+  _removeLanterns() {
+    this.lanterns?.dispose();
+    this.lanterns = null;
   }
 
   updateAtmosphere() {
@@ -753,7 +767,8 @@ export class World {
     this.skyDome.visible = fog === this.baseFog;
     this.scene.background = fog === this.baseFog ? this.baseSky : fog.color;
     this.scene.fog = fog;
-    for (const [light, intensity] of this.mapLights) light.intensity = intensity * (dim ? 0.58 : 1);
+    const lightScale = this._blackoutActive ? BLACKOUT_LIGHT_SCALE : dim ? 0.58 : 1;
+    for (const [light, intensity] of this.mapLights) light.intensity = intensity * lightScale;
   }
 
   getRamps() {
@@ -2039,6 +2054,7 @@ export class World {
   }
 
   dispose() {
+    this._removeLanterns();
     this.setCompanyRoster([]);
     this.setHurricane(false);
     this.scene.remove(this.group);

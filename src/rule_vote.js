@@ -107,19 +107,15 @@ export const CHAOS_RULES = {
   moon: { icon: '🌙', accent: '#60a5fa', tag: 'FÍSICA', name: 'Gravidade de Lua', description: 'A gravidade cai para 40%. Todo mundo flutua antes de pousar.', effects: { gravity: 0.4 } },
   ice: { icon: '🧊', accent: '#67e8f9', tag: 'FÍSICA', name: 'Sabão Congelado', description: 'O chão vira gelo puro. Boa sorte tentando frear.', effects: { ice: true, friction: 0.065 } },
   sticky: { icon: '🍯', accent: '#fbbf24', tag: 'FÍSICA', name: 'Paredes de Cola', description: 'Encostou numa parede no ar? Você gruda e desliza bem devagar.', effects: { stickyWalls: true } },
-  invisible: { icon: '👻', accent: '#c4b5fd', tag: 'CAOS', name: 'Cadê Todo Mundo?', description: 'Jogadores e nomes somem. Só tiros e sons entregam posições.', effects: { invisible: true } },
+  invisible: { icon: '👻', accent: '#c4b5fd', tag: 'CAOS', name: 'Pisca-Pisca', description: 'Todo mundo pisca: aparece, some, aparece. Atirar ou levar dano te mostra na hora.', effects: { invisible: true } },
   infinite_ammo: { icon: '♾️', accent: '#34d399', tag: 'ARMAS', name: 'Carregador Sem Fundo', description: 'Sem recarga e granadas/utilitários liberados quase sem espera.', effects: { infiniteAmmo: true } },
   knives_only: { icon: '🔪', accent: '#f87171', tag: 'ARMAS', name: 'Só na Faca', description: 'Todo mundo só de faca. Armas de fogo e granadas bloqueadas.', effects: { forcedWeapon: 'knife' } },
-  pistols_only: { icon: '🔫', accent: '#94a3b8', tag: 'ARMAS', name: 'Só na Pistola', description: 'Todo mundo recebe a 9 mm. Demais armas bloqueadas.', effects: { forcedWeapon: 'pistol9mm' } },
   mirror: { icon: '🔀', accent: '#e879f9', tag: 'CAOS', name: 'Teclado do Avesso', description: 'WASD invertido: frente vira trás e esquerda vira direita.', effects: { invertMovement: true } },
   turbo: { icon: '⚡', accent: '#fde047', tag: 'FÍSICA', name: 'Café Demais', description: 'Todo mundo se move 50% mais rápido pelo mapa.', effects: { speed: 1.5 } },
   glass: { icon: '💎', accent: '#f43f5e', tag: 'COMBATE', name: 'Todo Mundo de Vidro', description: 'Todo dano causado é dobrado (2x).', effects: { damage: 2 } },
-  no_regen: { icon: '💔', accent: '#fb7185', tag: 'PERIGO', name: 'Plano de Saúde Cancelado', description: 'A vida para de regenerar sozinha.', effects: { disableRegen: true } },
-  trampoline: { icon: '🦘', accent: '#22c55e', tag: 'FÍSICA', name: 'Pernas de Mola', description: 'Pular dá 45% mais impulso vertical.', effects: { jump: 1.45 } },
   popcorn: { icon: '🍿', accent: '#f59e0b', tag: 'FÍSICA', name: 'Chão de Pipoca', description: 'Pisou no chão? Você é lançado para o alto automaticamente sem parar!', effects: { autoJump: true, jump: 1.55 } },
-  blackout: { icon: '🌑', accent: '#818cf8', tag: 'PERIGO', name: 'Apagão', description: 'Neblina preta engole o mapa. Só dá para enxergar de perto.', effects: { blackout: true } },
+  blackout: { icon: '🔦', accent: '#818cf8', tag: 'PERIGO', name: 'Apagão de Lanterna', description: 'Acabou a luz! Cada um tem uma lanterna. Agachar apaga a sua.', effects: { blackout: true } },
   recoil: { icon: '💨', accent: '#38bdf8', tag: 'FÍSICA', name: 'Patada de Recuo', description: 'Todo disparo de arma joga o atirador com força para trás.', effects: { recoil: true } },
-  inverted_mouse: { icon: '🙃', accent: '#c084fc', tag: 'CAOS', name: 'Seu Mouse Te Odeia', description: 'O mouse gira a câmera ao contrário nos dois eixos.', effects: { invertLook: true } },
 
   ...EXTRA_CHAOS_RULES,
 
@@ -151,8 +147,7 @@ export const CHAOS_RULES = {
 const MULTIPLIER_LIMITS = {
   playerScale: [0.48, 2], headScale: [0.5, 4], speed: [0.45, 3], gravity: [0.16, 3],
   friction: [0.015, 2], jump: [0.45, 3], damage: [0.25, 5],
-  reloadMult: [0.3, 5], reverseBoost: [1, 3], diveGravity: [1, 6], crouchVulnerability: [1, 3],
-  closeDamage: [1, 3], highGroundDamage: [1, 3], lastStandDamage: [1, 3],
+  reverseBoost: [1, 3], diveGravity: [1, 6], closeDamage: [1, 3], lastStandDamage: [1, 3],
 };
 const MAX_RULE_STACKS = 4;
 

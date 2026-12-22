@@ -58,6 +58,14 @@ export class FlagRound {
     return true;
   }
 
+  sendHome(playerId) {
+    if (this.carrierId !== playerId) return false;
+    this.carrierId = null;
+    this.position = this.home;
+    this.returnAt = 0;
+    return true;
+  }
+
   step(players, now, getGround) {
     if (this.carrierId) {
       const carrier = players.get(this.carrierId);

@@ -120,19 +120,14 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state.momentum = momentum;
 
   const maxSpeed = cfg.MOVE_SPEED * weaponMult * stanceMult * (1 + momentum);
-  const targetVx = wishX * maxSpeed;
-  const targetVz = wishZ * maxSpeed;
+  const targetVx = wishX * maxSpeed + (input.pullX ?? 0);
+  const targetVz = wishZ * maxSpeed + (input.pullZ ?? 0);
 
   const friction = surfaceOpts?.friction ?? 1.0;
-  const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.noAirSteering ? 0 : cfg.AIR_ACCEL;
+  const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.AIR_ACCEL;
   const blend = Math.min(1, accel * dt);
   state.vx += (targetVx - state.vx) * blend;
   state.vz += (targetVz - state.vz) * blend;
-  if (cfg.anchorCrouch && state.grounded && input.crouch) {
-    const brake = Math.exp(-40 * dt);
-    state.vx *= brake;
-    state.vz *= brake;
-  }
 
   const jumpHeld = Boolean(input.manualJump ?? input.jump);
   const jumpPressed = jumpHeld && !state._chaosJumpHeld;
@@ -161,6 +156,10 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
       const boosted = Math.min(maxSpeed * 1.18, curSpd * boost);
       state.vx = (state.vx / curSpd) * boosted;
       state.vz = (state.vz / curSpd) * boosted;
+    }
+  } else if (cfg.flapWings) {
+    if (!state.grounded && jumpPressed && canFlap(state, surfaceOpts?.arenaHalfSize ?? Infinity)) {
+      state.vy = Math.max(state.vy, cfg.JUMP_SPEED * FLAP_JUMP_RATIO);
     }
   } else if (cfg.doubleJump && !state.grounded && !state._chaosAirJumpUsed && jumpPressed) {
     state._chaosAirJumpUsed = true;
@@ -252,6 +251,12 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 }
 
 const MAX_STEP_HEIGHT = 0.42;
+const FLAP_JUMP_RATIO = 0.7;
+const FLAP_CEILING = 24;
+
+function canFlap(state, arenaHalfSize) {
+  return state.y <= FLAP_CEILING && Math.abs(state.x) <= arenaHalfSize && Math.abs(state.z) <= arenaHalfSize;
+}
 
 function resolveHorizontalCollisions(state, radius, height, colliders, stickyWalls, ramps = [], prevX = state.x, prevZ = state.z) {
   const playerBottom = state.y;

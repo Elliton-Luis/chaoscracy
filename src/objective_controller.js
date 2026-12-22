@@ -36,8 +36,7 @@ export class ObjectiveController {
       ? { objective, scores: [], leaderId: null, winnerId: null, ...EXTRA_STATE_BY_OBJECTIVE[objective] } : null;
     this.zone.stamp();
     game._ruleRound.excludedRules = new Set(objective === 'gungame' ? GUN_GAME_EXCLUDED_RULES : []);
-    game.ui.setChaosWeaponRestriction(
-      this.limitsWeapons || Boolean(game._chaosEffects.forcedWeapon), Boolean(game._chaosEffects.confiscate));
+    game.ui.setChaosWeaponRestriction(this.limitsWeapons || Boolean(game._chaosEffects.forcedWeapon));
     if (!createRound) return;
     game._pendingWeaponChoice = null;
     this.enrollAll();

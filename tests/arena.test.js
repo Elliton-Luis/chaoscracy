@@ -22,7 +22,7 @@ import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game, computeWeaponDamage, computeDistanceFalloff } from '../src/game.js';
-import { EXTRA_CHAOS_RULES, adjustChaosMovement, modifyChaosDamage } from '../src/extra_chaos.js';
+import { EXTRA_CHAOS_RULES, adjustChaosMovement } from '../src/extra_chaos.js';
 
 test('link de convite preenche o código e aceita links antigos', () => {
   const invite = new URL(createRoomInviteUrl({ origin: 'https://example.com', pathname: '/jogo/' }, 'd-abc234'));
@@ -264,7 +264,7 @@ test('um acerto distante no estande registra conquistas de mira por alvo e traje
     ['long_shot', 'moving_shot', 'prism_shot']);
 });
 
-test('as 20 regras novas estão disponíveis na votação e no estande', () => {
+test('as 20 regras extras estão disponíveis na votação e no estande', () => {
   const ids = Object.keys(EXTRA_CHAOS_RULES);
   assert.equal(ids.length, 20);
   const pool = new RuleVoteRound().effectCandidates();
@@ -305,16 +305,6 @@ test('Chute no Ar exige soltar o botão e só funciona uma vez por pouso', () =>
   assert.ok(body.vy < cfg.JUMP_SPEED * 0.86);
 });
 
-test('Capacete de Panela limita o tiro na cabeça e a altura altera o dano', () => {
-  const effects = getChaosEffects(['pan_helmet', 'top_floor_vip']);
-  const shooter = { x: 0, y: 4, z: 0, health: 100 };
-  const target = { x: 3, y: 0, z: 0 };
-  const cfg = WEAPONS.sniper;
-  assert.equal(modifyChaosDamage(105, effects, shooter, target, true, cfg), cfg.damage * 1.55);
-  shooter.y = 0;
-  assert.equal(modifyChaosDamage(105, effects, shooter, target, true, cfg), cfg.damage);
-});
-
 test('segunda chance evita uma única morte e Boleto de Sangue não aplica dano em cascata', () => {
   const attacker = { id: 'a', alive: true, health: 100, oddStatus: {} };
   const victim = { id: 'v', alive: true, health: 100, oddStatus: {} };
@@ -331,16 +321,6 @@ test('segunda chance evita uma única morte e Boleto de Sangue não aplica dano 
   game._hostProcessHit(attacker.id, victim.id, 120, false, false, 'ak47');
   assert.deepEqual(killed, ['v']);
   assert.equal(attacker.health, 75);
-});
-
-test('a recarga lenta preserva o progresso quando a regra muda', () => {
-  const weapon = new Weapon(WEAPONS.ak47);
-  weapon.ammo--;
-  assert.ok(weapon.startReload());
-  weapon.update(weapon.reloadDuration / 2);
-  weapon.setChaosHandling(getChaosEffects(['slow_reload']).reloadMult, false);
-  assert.equal(weapon.reloadTimer / weapon.reloadDuration, 0.5);
-  assert.ok(weapon.update(weapon.reloadDuration / 2).reloadFinished);
 });
 
 test('munição infinita permite disparar sem consumir munição nem recarregar', () => {

@@ -20,8 +20,6 @@ export class Weapon {
     this.ammoByWeapon = new Map();
     this.remainingByWeapon = new Map();
     this.infiniteAmmo = false;
-    this.reloadMult = 1;
-    this.wildSpread = false;
     this.setWeapon(weaponConfig, true);
   }
 
@@ -53,13 +51,7 @@ export class Weapon {
   }
 
   get reloadDuration() {
-    return this.config.reloadTime * this.reloadMult;
-  }
-
-  setChaosHandling(reloadMult, wildSpread) {
-    if (this.reloading) this.reloadTimer *= reloadMult / this.reloadMult;
-    this.reloadMult = reloadMult;
-    this.wildSpread = wildSpread;
+    return this.config.reloadTime;
   }
 
   reset() {
@@ -165,7 +157,6 @@ export class Weapon {
     const baseSpread = reflectedRange !== null ? 0 : isAiming && this.config.adsSpread !== undefined
       ? this.config.adsSpread
       : (this.config.spread ?? 0);
-    const spread = this.wildSpread && reflectedRange === null ? Math.max(0.055, baseSpread * 2.8) : baseSpread;
     const results = [];
 
     // Base ortonormal perpendicular à mira para espalhamento circular real (cone)
@@ -176,16 +167,16 @@ export class Weapon {
     for (let i = 0; i < pelletCount; i++) {
       _dir.copy(baseDirection).normalize();
 
-      if (spread > 0) {
+      if (baseSpread > 0) {
         // Para escopeta (múltiplos pellets), distribui em anel + centro para cobrir bem a área
         let angle;
         let radius;
         if (pelletCount > 1) {
           angle = (i / pelletCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-          radius = i === 0 ? Math.random() * spread * 0.35 : spread * (0.45 + Math.random() * 0.55);
+          radius = i === 0 ? Math.random() * baseSpread * 0.35 : baseSpread * (0.45 + Math.random() * 0.55);
         } else {
           angle = Math.random() * Math.PI * 2;
-          radius = Math.sqrt(Math.random()) * spread;
+          radius = Math.sqrt(Math.random()) * baseSpread;
         }
         _dir.addScaledVector(_right, Math.cos(angle) * radius);
         _dir.addScaledVector(_up, Math.sin(angle) * radius);
@@ -321,7 +312,9 @@ export class Weapon {
           }
           const [next] = this.performHitscan(nextOrigin, direction, worldMeshes, playerMeshes, isAiming, rocketMeshes,
             maxRange - closestWorldDist - 0.06, bouncesLeft - 1);
-          results.push({ ...next, bouncePoints: [bouncePoint, ...(next.bouncePoints ?? [])], distance: next.distance + closestWorldDist + 0.06 });
+          const travelled = closestWorldDist + 0.06;
+          results.push({ ...next, bouncePoints: [bouncePoint, ...(next.bouncePoints ?? [])], distance: next.distance + travelled,
+            ...(next.piercedPlayers ? { piercedPlayers: next.piercedPlayers.map((p) => ({ ...p, distance: p.distance + travelled })) } : {}) });
           continue;
         }
         results.push({
