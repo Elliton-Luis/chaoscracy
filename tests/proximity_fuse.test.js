@@ -124,7 +124,7 @@ function makeWorld({ colliders = [], solidMeshes = [] } = {}) {
   });
 }
 
-// Voo reto em +x, 1 m por passo, a partir de x = -10.
+// Voo reto em +x, 1 m por passo em duas partes de 0,5 m, a partir de x = -10.
 function spawnStraight(world, weaponId) {
   const cfg = WEAPONS[weaponId];
   return world.spawnRocket({
@@ -154,7 +154,7 @@ test('comp. 7: stepRockets detona no ponto do projétil, sem id de jogador, ao p
   const world = makeWorld();
   spawnStraight(world, 'heavy_mortar');
   const calls = runSteps(world, makePlayers(makePlayer('v', 0.5, 3)));
-  assert.deepEqual(calls, [{ id: 'p1', point: { x: 1, y: CENTER_HEIGHT, z: 0 }, directHitPlayerId: null }]);
+  assert.deepEqual(calls, [{ id: 'p1', point: { x: 0.5, y: CENTER_HEIGHT, z: 0 }, directHitPlayerId: null }]);
 });
 
 test('comp. 3 em stepRockets: o raio de cada morteiro vale dos dois lados da borda', async (t) => {
@@ -202,7 +202,7 @@ test('Nunca sem proximityRadius em stepRockets: RPG e Bazuca passam do rival sem
 test('comp. 7 e corrida contato x passagem: uma explosão com o id do tocado', () => {
   const world = makeWorld();
   spawnStraight(world, 'heavy_mortar');
-  const players = makePlayers(makePlayer('passado', 0.5, 3), makePlayer('tocado', 1.4, 0));
+  const players = makePlayers(makePlayer('passado', 0.5, 3), makePlayer('tocado', 0.9, 0));
   const calls = runSteps(world, players);
   assert.deepEqual(calls.map((call) => call.directHitPlayerId), ['tocado']);
 });
@@ -229,14 +229,14 @@ test('comp. 8: passagem no mesmo passo em que atinge maxAge causa uma explosão 
 
 test('corrida parede x passagem: uma explosão, no ponto da parede e com id null', () => {
   const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 8));
-  wall.position.set(1.6, 1, 0);
+  wall.position.set(1.1, 1, 0);
   wall.updateMatrixWorld(true);
   const world = makeWorld({ solidMeshes: [wall] });
   spawnStraight(world, 'heavy_mortar');
   const calls = runSteps(world, makePlayers(makePlayer('v', 0.5, 3)));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].directHitPlayerId, null);
-  assert.ok(Math.abs(calls[0].point.x - 1.1) < 1e-6, `x=${calls[0].point.x}`);
+  assert.ok(Math.abs(calls[0].point.x - 0.6) < 1e-6, `x=${calls[0].point.x}`);
 });
 
 test('corrida em stepRockets: rival lembrado que morre antes da passagem não causa explosão', () => {
@@ -289,7 +289,7 @@ test('comp. 10: Morteiro Pesado com aproximação ainda quica no chão sem limit
   const projectile = world.spawnRocket({
     id: 'p1', shooterId: 's', weaponId: 'heavy_mortar',
     origin: { x: 0, y: 2, z: 0 }, direction: { x: 1, y: -0.35, z: 0 },
-    speed: 14, splashRadius: 9, damage: 145, gravity: 12.5,
+    speed: 28, splashRadius: 9, damage: 145, gravity: 50,
   });
   const calls = [];
   for (let i = 0; i < 180; i++) {
@@ -301,8 +301,8 @@ test('comp. 10: Morteiro Pesado com aproximação ainda quica no chão sem limit
 
 // ---- Valores ----
 
-test('valores: RPG voa a 42 e a cadência não muda', () => {
-  assert.equal(WEAPONS.rpg.projectileSpeed, 42);
+test('valores: RPG voa a 84 e a cadência não muda', () => {
+  assert.equal(WEAPONS.rpg.projectileSpeed, 84);
   assert.equal(WEAPONS.rpg.rpm, 22);
 });
 
@@ -321,9 +321,9 @@ test('valores: os dois morteiros têm o raio novo e o summary diz que explodem p
   assert.match(WEAPONS.mortar_pistol.summary, /perto/i);
 });
 
-test('Nunca muda outra arma: só os morteiros têm proximityRadius e a Bazuca fica igual', () => {
+test('Nunca muda outra arma: só os morteiros têm proximityRadius e a Bazuca mantém dano e raio', () => {
   const armed = [...WEAPON_LIST, ...Object.values(GRENADES)].filter((item) => item.proximityRadius);
   assert.deepEqual([...new Set(armed.map((item) => item.id))].sort(), ['heavy_mortar', 'mortar_pistol']);
   const { projectileSpeed, damage, splashRadius } = WEAPONS.bazooka;
-  assert.deepEqual({ projectileSpeed, damage, splashRadius }, { projectileSpeed: 24, damage: 120, splashRadius: 4.5 });
+  assert.deepEqual({ projectileSpeed, damage, splashRadius }, { projectileSpeed: 84, damage: 120, splashRadius: 4.5 });
 });

@@ -417,7 +417,7 @@ export const WEAPONS = {
     damage: 120, // Hitkill se pegar em cheio
     splashRadius: 4.5,
     explosive: true,
-    projectileSpeed: 24, // m/s (visível voando e interceptável por balas)
+    projectileSpeed: 84, // m/s (visível voando e interceptável por balas)
     pellets: 1,
     magSize: 1,
     reloadTime: 2.3,
@@ -447,7 +447,7 @@ export const WEAPONS = {
     damage: 130, // Hitkill se pegar em cheio
     splashRadius: 5.5,
     explosive: true,
-    projectileSpeed: 42, // m/s
+    projectileSpeed: 84, // m/s
     pellets: 1,
     magSize: 1,
     reloadTime: 2.6,
@@ -1110,10 +1110,10 @@ export const WEAPONS = {
     explosive: true,
     infiniteFloorBounce: true,
     bounceRestitution: 0.96,
-    minFloorBounceVy: 7.2,
-    projectileSpeed: 24,
-    projectileGravity: 12.5,
-    projectileLifetime: 12.0,
+    minFloorBounceVy: 14.4,
+    projectileSpeed: 48,
+    projectileGravity: 50,
+    projectileLifetime: 6.0,
     splashRadius: 9.0,
     proximityRadius: 4.5,
     damage: 145,

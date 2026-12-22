@@ -20,6 +20,9 @@ import { createGroundSurface } from './ground_surface.js';
 import { createHorizon } from './map_horizon.js';
 import { PlayerShadows } from './player_shadows.js';
 
+// Trecho máximo que um projétil percorre antes de conferir acertos de novo (m).
+const MAX_ROCKET_PART_DISTANCE = 0.75;
+
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
 const _pos = new THREE.Vector3();
 const _from = new THREE.Vector3();
@@ -1455,159 +1458,179 @@ export class World {
 
   stepRockets(dt, players, onDetonate) {
     const toDetonate = [];
-    const maxBound = this.mapData.size / 2 + 1.5;
-    const maxCeiling = 48;
 
     for (const r of this.rockets.values()) {
       r.age += dt;
-      if (this.hurricane) applyHurricaneWind(this.hurricane, r, dt);
-      if (r.gravity > 0 || this.hurricane || r.redirected) {
-        r.vy -= r.gravity * dt;
-        const mag = Math.hypot(r.vx, r.vy, r.vz) || 1;
-        r.speed = mag;
-        r.dx = r.vx / mag;
-        r.dy = r.vy / mag;
-        r.dz = r.vz / mag;
-        _dir.set(r.dx, r.dy, r.dz);
-        r.group.quaternion.setFromUnitVectors(_to.set(0, 0, -1), _dir);
+      // Partes curtas impedem que um projétil rápido atravesse o alvo entre dois passos.
+      const parts = Math.max(1, Math.ceil(Math.hypot(r.vx, r.vy, r.vz) * dt / MAX_ROCKET_PART_DISTANCE));
+      let detonation = null;
+      for (let part = 0; part < parts && !detonation; part++) {
+        detonation = this._advanceRocket(r, dt / parts, players);
       }
-      const stepDist = r.speed * dt;
-
-      // 1. Checa colisão com paredes / obstáculos / chão no segmento do passo
-      _from.set(r.x, r.y, r.z);
-      _dir.set(r.dx, r.dy, r.dz);
-      this._rocketRay.set(_from, _dir);
-      this._rocketRay.near = 0;
-      this._rocketRay.far = stepDist + (r.isPellet ? 0 : 0.28);
-
-      const candidates = this.getSolidMeshesNearSegment(r.x, r.z, r.x + r.dx * stepDist, r.z + r.dz * stepDist, 0.35);
-      const wallHits = this._rocketRay.intersectObjects(candidates, false);
-      if (wallHits.length > 0) {
-        const hit = wallHits[0];
-        if (hit.face && r.age < r.maxAge) {
-          _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
-          const isFloor = _normal.y > 0.55;
-          const canBounce = r.infiniteBounce || (r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0);
-          if (canBounce) {
-            if (!r.infiniteBounce && !r.infiniteFloorBounce) r.bouncesLeft--;
-            r.bounceCount++;
-            _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(r.bounceRestitution);
-            if (isFloor) {
-              if (r.bounceVerticalMult !== 1) _pos.y *= r.bounceVerticalMult;
-              if (r.minFloorBounceVy > 0) _pos.y = Math.max(_pos.y, r.minFloorBounceVy);
-            }
-            this.redirectProjectile(r, _pos.x, _pos.y, _pos.z);
-            _from.copy(hit.point).addScaledVector(_normal, 0.055);
-            r.x = _from.x; r.y = _from.y; r.z = _from.z;
-            r.group.position.copy(_from);
-            r.group.updateMatrixWorld(true);
-            this.addImpactSparks(hit.point, _normal, r.trailColor, 3);
-            continue;
-          }
-        }
-        toDetonate.push({
-          rocket: r,
-          point: { x: wallHits[0].point.x, y: wallHits[0].point.y, z: wallHits[0].point.z },
-          directHitPlayerId: null,
-        });
-        continue;
-      }
-
-      // Avança posição
-      r.x += r.dx * stepDist;
-      r.y += r.dy * stepDist;
-      r.z += r.dz * stepDist;
-      r.group.position.set(r.x, r.y, r.z);
-      if (r.knife) r.knife.rotation.x += dt * 25;
-      else r.flame.rotation.z += dt * 18;
-      r.group.updateMatrixWorld(true);
-
-      // 2. Checa colisão direta com jogadores vivos
-      let hitPlayerId = null;
-      if (this.hunter?.contains(r.x, r.y, r.z, 0.15)) hitPlayerId = HUNTER_ID;
-      if (!hitPlayerId && this.company) {
-        for (const id of [CRYSTAL_BOSS_ID, GHOST_ID]) {
-          const target = this.company.getTarget(id);
-          const boss = id === CRYSTAL_BOSS_ID;
-          if (target && Math.hypot(r.x - target.x, r.z - target.z) <= (boss ? 1.25 : 0.43) &&
-              r.y >= target.y && r.y <= target.y + (boss ? 3.6 : 1.9)) {
-            hitPlayerId = id;
-            break;
-          }
-        }
-      }
-      for (const p of players.values()) {
-        if (hitPlayerId) break;
-        if (!p.alive) continue;
-        if (p.id === r.shooterId && (r.knife || r.age < 0.14)) continue;
-        const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
-        const hitHeight = r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9;
-        if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + hitHeight) {
-          hitPlayerId = p.id;
-          break;
-        }
-      }
-
-      if (hitPlayerId) {
-        toDetonate.push({
-          rocket: r,
-          point: { x: r.x, y: r.y, z: r.z },
-          directHitPlayerId: hitPlayerId,
-        });
-        continue;
-      }
-
-      if (shouldDetonateNear(r, players, this.getColliders())) {
-        toDetonate.push({ rocket: r, point: { x: r.x, y: r.y, z: r.z }, directHitPlayerId: null });
-        continue;
-      }
-
-      // 3. Fumaça suave saindo da cauda enquanto voa!
-      r.smokeAcc += dt;
-      if (!r.knife && !r.isPellet && r.smokeAcc >= 0.028) {
-        r.smokeAcc = 0;
-        this.addSmokePuff(
-          {
-            x: r.x - r.dx * 0.35 + (Math.random() - 0.5) * 0.08,
-            y: r.y - r.dy * 0.35 + (Math.random() - 0.5) * 0.08,
-            z: r.z - r.dz * 0.35 + (Math.random() - 0.5) * 0.08,
-          },
-          {
-            color: r.trailColor,
-            startScale: 0.24,
-            endScale: 1.15,
-            duration: 0.72,
-            maxOpacity: 0.52,
-            vx: (Math.random() - 0.5) * 0.4,
-            vy: 0.45 + Math.random() * 0.3,
-            vz: (Math.random() - 0.5) * 0.4,
-          }
-        );
-      }
-
-      // Barreiras invisíveis (laterais, teto, chão e tempo máximo) para nenhum míssil voar infinitamente
-      if (
-        r.age >= r.maxAge ||
-        r.y <= 0.05 ||
-        r.y >= maxCeiling ||
-        Math.abs(r.x) >= maxBound ||
-        Math.abs(r.z) >= maxBound
-      ) {
-        toDetonate.push({
-          rocket: r,
-          point: {
-            x: Math.max(-maxBound, Math.min(maxBound, r.x)),
-            y: Math.max(0.1, Math.min(maxCeiling, r.y)),
-            z: Math.max(-maxBound, Math.min(maxBound, r.z)),
-          },
-          directHitPlayerId: null,
-        });
-      }
+      if (detonation) toDetonate.push(detonation);
     }
 
     for (const item of toDetonate) {
       if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId);
     }
+  }
+
+  _advanceRocket(r, dt, players) {
+    this._steerRocket(r, dt);
+    const stepDist = r.speed * dt;
+
+    const wall = this._collideRocketWithSolids(r, stepDist);
+    if (wall) return wall.detonation;
+
+    // Avança posição
+    r.x += r.dx * stepDist;
+    r.y += r.dy * stepDist;
+    r.z += r.dz * stepDist;
+    r.group.position.set(r.x, r.y, r.z);
+    if (r.knife) r.knife.rotation.x += dt * 25;
+    else r.flame.rotation.z += dt * 18;
+    r.group.updateMatrixWorld(true);
+
+    const direct = this._detonateOnDirectHit(r, players);
+    if (direct) return direct;
+
+    if (shouldDetonateNear(r, players, this.getColliders())) {
+      return { rocket: r, point: { x: r.x, y: r.y, z: r.z }, directHitPlayerId: null };
+    }
+
+    this._trailRocketSmoke(r, dt);
+    return this._detonateOutOfBounds(r);
+  }
+
+  _steerRocket(r, dt) {
+    if (this.hurricane) applyHurricaneWind(this.hurricane, r, dt);
+    if (r.gravity > 0 || this.hurricane || r.redirected) {
+      r.vy -= r.gravity * dt;
+      const mag = Math.hypot(r.vx, r.vy, r.vz) || 1;
+      r.speed = mag;
+      r.dx = r.vx / mag;
+      r.dy = r.vy / mag;
+      r.dz = r.vz / mag;
+      _dir.set(r.dx, r.dy, r.dz);
+      r.group.quaternion.setFromUnitVectors(_to.set(0, 0, -1), _dir);
+    }
+  }
+
+  _collideRocketWithSolids(r, stepDist) {
+    // Checa colisão com paredes / obstáculos / chão no segmento do passo
+    _from.set(r.x, r.y, r.z);
+    _dir.set(r.dx, r.dy, r.dz);
+    this._rocketRay.set(_from, _dir);
+    this._rocketRay.near = 0;
+    this._rocketRay.far = stepDist + (r.isPellet ? 0 : 0.28);
+
+    const candidates = this.getSolidMeshesNearSegment(r.x, r.z, r.x + r.dx * stepDist, r.z + r.dz * stepDist, 0.35);
+    const wallHits = this._rocketRay.intersectObjects(candidates, false);
+    if (wallHits.length > 0) {
+      const hit = wallHits[0];
+      if (hit.face && r.age < r.maxAge) {
+        _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
+        const isFloor = _normal.y > 0.55;
+        const canBounce = r.infiniteBounce || (r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0);
+        if (canBounce) {
+          this._bounceRocket(r, hit, isFloor);
+          return { detonation: null };
+        }
+      }
+      const point = { x: hit.point.x, y: hit.point.y, z: hit.point.z };
+      return { detonation: { rocket: r, point, directHitPlayerId: null } };
+    }
+    return null;
+  }
+
+  // Usa em _normal a normal da superfície atingida.
+  _bounceRocket(r, hit, isFloor) {
+    if (!r.infiniteBounce && !r.infiniteFloorBounce) r.bouncesLeft--;
+    r.bounceCount++;
+    _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(r.bounceRestitution);
+    if (isFloor) {
+      if (r.bounceVerticalMult !== 1) _pos.y *= r.bounceVerticalMult;
+      if (r.minFloorBounceVy > 0) _pos.y = Math.max(_pos.y, r.minFloorBounceVy);
+    }
+    this.redirectProjectile(r, _pos.x, _pos.y, _pos.z);
+    _from.copy(hit.point).addScaledVector(_normal, 0.055);
+    r.x = _from.x; r.y = _from.y; r.z = _from.z;
+    r.group.position.copy(_from);
+    r.group.updateMatrixWorld(true);
+    this.addImpactSparks(hit.point, _normal, r.trailColor, 3);
+  }
+
+  _detonateOnDirectHit(r, players) {
+    let hitPlayerId = null;
+    if (this.hunter?.contains(r.x, r.y, r.z, 0.15)) hitPlayerId = HUNTER_ID;
+    if (!hitPlayerId && this.company) {
+      for (const id of [CRYSTAL_BOSS_ID, GHOST_ID]) {
+        const target = this.company.getTarget(id);
+        const boss = id === CRYSTAL_BOSS_ID;
+        if (target && Math.hypot(r.x - target.x, r.z - target.z) <= (boss ? 1.25 : 0.43) &&
+            r.y >= target.y && r.y <= target.y + (boss ? 3.6 : 1.9)) {
+          hitPlayerId = id;
+          break;
+        }
+      }
+    }
+    for (const p of players.values()) {
+      if (hitPlayerId) break;
+      if (!p.alive) continue;
+      if (p.id === r.shooterId && (r.knife || r.age < 0.14)) continue;
+      const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
+      const hitHeight = r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9;
+      if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + hitHeight) {
+        hitPlayerId = p.id;
+        break;
+      }
+    }
+
+    if (!hitPlayerId) return null;
+    return { rocket: r, point: { x: r.x, y: r.y, z: r.z }, directHitPlayerId: hitPlayerId };
+  }
+
+  _trailRocketSmoke(r, dt) {
+    // Fumaça suave saindo da cauda enquanto voa!
+    r.smokeAcc += dt;
+    if (!r.knife && !r.isPellet && r.smokeAcc >= 0.028) {
+      r.smokeAcc = 0;
+      this.addSmokePuff(
+        {
+          x: r.x - r.dx * 0.35 + (Math.random() - 0.5) * 0.08,
+          y: r.y - r.dy * 0.35 + (Math.random() - 0.5) * 0.08,
+          z: r.z - r.dz * 0.35 + (Math.random() - 0.5) * 0.08,
+        },
+        {
+          color: r.trailColor,
+          startScale: 0.24,
+          endScale: 1.15,
+          duration: 0.72,
+          maxOpacity: 0.52,
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: 0.45 + Math.random() * 0.3,
+          vz: (Math.random() - 0.5) * 0.4,
+        }
+      );
+    }
+  }
+
+  // Barreiras invisíveis (laterais, teto, chão e tempo máximo) para nenhum míssil voar infinitamente
+  _detonateOutOfBounds(r) {
+    const maxBound = this.mapData.size / 2 + 1.5;
+    const maxCeiling = 48;
+    const inside = r.age < r.maxAge && r.y > 0.05 && r.y < maxCeiling &&
+      Math.abs(r.x) < maxBound && Math.abs(r.z) < maxBound;
+    if (inside) return null;
+    return {
+      rocket: r,
+      point: {
+        x: Math.max(-maxBound, Math.min(maxBound, r.x)),
+        y: Math.max(0.1, Math.min(maxCeiling, r.y)),
+        z: Math.max(-maxBound, Math.min(maxBound, r.z)),
+      },
+      directHitPlayerId: null,
+    };
   }
 
   redirectProjectile(projectile, vx, vy, vz) {

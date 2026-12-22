@@ -806,7 +806,7 @@ test('Pistola Morteiro tem 5 tiros, pulo menor, explode no contato e dá alto da
   world.spawnRocket({
     id: 'hm1', shooterId: 's', weaponId: 'heavy_mortar',
     origin: { x: 0, y: 2, z: 0 }, direction: { x: 1, y: -0.35, z: 0 },
-    speed: 14, splashRadius: hm.splashRadius, damage: hm.damage, gravity: hm.projectileGravity,
+    speed: 28, splashRadius: hm.splashRadius, damage: hm.damage, gravity: hm.projectileGravity,
   });
   let detonated = null;
   for (let i = 0; i < 450 && !detonated; i++) {
