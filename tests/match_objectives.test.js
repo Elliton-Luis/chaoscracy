@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
+import { createFakeDocument, isVisible, mountMenu } from './fake_menu_dom.js';
 import { MAPS, MATCH, WEAPONS } from '../src/config.js';
 import * as flagMode from '../src/flag_mode.js';
 import { Game } from '../src/game.js';
@@ -703,8 +704,8 @@ test('comp. 19: a votação dura 15 s, a primeira etapa com continuação dura 7
 
 test('comp. 15 e 19: index.html tem os cinco objetivos e o relógio inicial em 15s', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const select = html.match(/<select id="match-objective">([\s\S]*?)<\/select>/)[1];
-  const options = [...select.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
+  const radios = createFakeDocument(html).querySelectorAll('#match-objective-options input[name="match-objective"]');
+  const options = radios.map((radio) => [radio.value, radio.closest('label').querySelector('strong').textContent]);
   assert.deepEqual(options, [['deathmatch', 'Mata-mata'], ['ctf', 'CTF — Rei da Torre'],
     ['gungame', 'Gun Game'], ['leader_hunt', 'Caça ao Líder'], ['zone', 'Zona Móvel']]);
   assert.match(html, /id="rule-vote-timer">15s</);
@@ -876,43 +877,22 @@ test('Nunca: atualizar o marcador várias vezes não acrescenta objeto à cena',
 // ---- Menu ----
 
 test('comp. 15: na sala FPS o CTF some, a escolha volta para mata-mata e os outros ficam', (t) => {
-  installBrowser(t);
-  const classes = () => {
-    const set = new Set();
-    return { add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c),
-      toggle: (c, on = !set.has(c)) => (on ? set.add(c) : set.delete(c)) };
-  };
-  const options = ['deathmatch', 'ctf', 'gungame', 'leader_hunt'].map((value) => Object.assign(fakeElement(),
-    { value, hidden: false, disabled: false, classList: classes() }));
-  const find = (selector) => options.find((o) => String(selector).includes(o.value)) ?? null;
-  const select = Object.assign(fakeElement(), { value: 'ctf', options, children: options, querySelector: find });
-  globalThis.document.querySelector = find;
-  const radios = [];
-  const field = Object.assign(fakeElement(), { classList: classes() });
-  const elements = {
-    objectiveInput: select, objectiveField: field,
-    menuScreen: Object.assign(fakeElement(), { querySelectorAll: () => radios }),
-  };
-  const el = new Proxy(elements, {
-    get: (target, key) => (target[key] ??= /ctf/i.test(String(key)) ? options[1] : fakeElement()),
-  });
-  let room = 'democracy';
-  const listeners = [];
-  radios.push(Object.assign(fakeElement(), { addEventListener: (type, fn) => listeners.push(fn) }));
-  Object.assign(Object.create(UI.prototype), { el, getRoomMode: () => room })._bindSelectors();
-  const hidden = (option) => option.hidden || option.classList.contains('hidden');
-  const choose = (mode) => { room = mode; listeners.forEach((fn) => fn()); };
+  const menu = mountMenu(t);
+  const values = ['deathmatch', 'ctf', 'gungame', 'leader_hunt', 'zone'];
+  const hidden = () => values.map((value) => !isVisible(menu.objective(value).closest('label')));
+  menu.tab('objective').click();
+  menu.objective('ctf').click();
 
-  choose('normal');
-  assert.equal(field.classList.contains('hidden'), false, 'o objetivo aparece na sala FPS');
-  assert.deepEqual(options.map(hidden), [false, true, false, false]);
-  assert.equal(select.value, 'deathmatch');
+  menu.room('normal');
+  assert.equal(menu.$('#match-objective-field').classList.contains('hidden'), false, 'o objetivo aparece na sala FPS');
+  assert.deepEqual(hidden(), [false, true, false, false, false]);
+  assert.equal(menu.ui.getMatchObjective(), 'deathmatch');
 
-  select.value = 'gungame';
-  choose('normal');
-  assert.equal(select.value, 'gungame');
-  choose('democracy');
-  assert.deepEqual(options.map(hidden), [false, false, false, false]);
+  menu.objective('gungame').click();
+  menu.room('normal');
+  assert.equal(menu.ui.getMatchObjective(), 'gungame');
+  menu.room('democracy');
+  assert.deepEqual(hidden(), [false, false, false, false, false]);
 });
 
 // ---- Cliente ----

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
+import { createFakeDocument } from './fake_menu_dom.js';
 import { MAPS, PLAYABLE_MAP_IDS, PLAYER, WEAPONS } from '../src/config.js';
 import { Game } from '../src/game.js';
 import { MATCH_OBJECTIVES, normalizeMatchObjective, rankMatchPlayers } from '../src/match_objectives.js';
@@ -837,7 +838,8 @@ test('comp. 14: nome, coluna, salas, ordem e opção no menu', () => {
   const entry = (id, objectiveScore, kills) => ({ id, objectiveScore, kills, damageDealt: 0, deaths: 0 });
   assert.deepEqual(rankMatchPlayers([entry('a', 1, 9), entry('b', 2, 0)], 'zone').map((p) => p.id), ['b', 'a']);
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<option value="zone"[^>]*>Zona Móvel<\/option>/);
+  const radio = createFakeDocument(html).querySelector('#match-objective-options input[value="zone"]');
+  assert.equal(radio?.closest('label').querySelector('strong').textContent, 'Zona Móvel');
 });
 
 test('comp. 14: o lobby, o código da sala e a coluna do placar mostram o modo', (t) => {

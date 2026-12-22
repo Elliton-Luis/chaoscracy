@@ -26,45 +26,47 @@
         <p class="subtitle">FPS Multiplayer P2P · Votação de Regras &amp; Caos</p>
       </div>
 
-      <div class="menu-columns">
-        <!-- Coluna Esquerda: Perfil, Personagem e Arma -->
-        <div class="menu-col">
-          <div class="menu-section-title">Seu Perfil</div>
-
-          <div class="field">
-            <label for="player-name">Nome do Jogador</label>
-            <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
-          </div>
-
-          <div class="field">
-            <label>Personagem</label>
-            <div class="map-picker-row">
-              <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
-              <div class="map-picker-current">
-                <strong id="menu-selected-outfit-name">Roupa Comum (Jaqueta)</strong>
-                <small id="menu-selected-outfit-desc">Sem Acessório · Sem Colete</small>
-              </div>
-              <button type="button" id="btn-open-customize" class="btn btn-secondary btn-map-open">Customizar</button>
-            </div>
-          </div>
-
-          <div class="field">
-            <label>Armas Iniciais (3 Slots)</label>
-            <div class="map-picker-row">
-              <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
-              <div class="map-picker-current">
-                <strong id="menu-selected-weapon-name">AK-47</strong>
-                <small id="menu-selected-weapon-desc">Pistola 9mm · Faca</small>
-              </div>
-              <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher</button>
-            </div>
+      <!-- Sempre visíveis: nome e entrada por código -->
+      <div class="menu-identity">
+        <div class="field">
+          <label for="player-name">Nome do Jogador</label>
+          <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
+        </div>
+        <div class="field">
+          <label for="room-code-input">Entrar por código</label>
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="8" placeholder="Ex.: D-ABC234" autocomplete="off" />
+            <button id="btn-join" class="btn btn-secondary">Entrar</button>
           </div>
         </div>
+      </div>
 
-        <!-- Coluna Direita: Modo, Tempo e Entrar/Criar Sala -->
-        <div class="menu-col">
-          <div class="menu-section-title">Partida</div>
+      <div id="menu-steps" class="menu-steps" role="tablist" aria-label="Passos para criar uma sala">
+        <button type="button" role="tab" id="menu-tab-room" class="menu-step active" data-menu-step="room" aria-controls="menu-panel-room" aria-selected="true">
+          <span class="menu-step-number">1</span>
+          <span class="menu-step-text">
+            <strong>Sala</strong>
+            <small data-step-summary="room">Democracia</small>
+          </span>
+        </button>
+        <button type="button" role="tab" id="menu-tab-objective" class="menu-step" data-menu-step="objective" aria-controls="menu-panel-objective" aria-selected="false">
+          <span class="menu-step-number">2</span>
+          <span class="menu-step-text">
+            <strong>Modo</strong>
+            <small data-step-summary="objective">Mata-mata</small>
+          </span>
+        </button>
+        <button type="button" role="tab" id="menu-tab-character" class="menu-step" data-menu-step="character" aria-controls="menu-panel-character" aria-selected="false">
+          <span class="menu-step-number">3</span>
+          <span class="menu-step-text">
+            <strong>Personagem</strong>
+            <small data-step-summary="character">AK-47</small>
+          </span>
+        </button>
+      </div>
 
+      <div class="menu-panels">
+        <section id="menu-panel-room" class="menu-panel" role="tabpanel" aria-labelledby="menu-tab-room" data-menu-panel="room">
           <fieldset class="mode-picker">
             <legend>Modo de Jogo</legend>
             <div class="mode-options">
@@ -90,26 +92,69 @@
               <span class="duration-unit">s</span>
             </div>
           </div>
-          <div id="match-objective-field" class="duration-bar">
-            <label for="match-objective">Objetivo</label>
-            <select id="match-objective">
-              <option value="deathmatch">Mata-mata</option>
-              <option value="ctf">CTF — Rei da Torre</option>
-              <option value="gungame">Gun Game</option>
-              <option value="leader_hunt">Caça ao Líder</option>
-              <option value="zone">Zona Móvel</option>
-            </select>
-          </div>
+        </section>
 
+        <section id="menu-panel-objective" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-objective" data-menu-panel="objective">
+          <fieldset id="match-objective-field" class="mode-picker">
+            <legend>Objetivo</legend>
+            <div id="match-objective-options" class="mode-options objective-options">
+              <label class="mode-card">
+                <input type="radio" name="match-objective" value="deathmatch" checked />
+                <strong>Mata-mata</strong><small>Quem elimina mais vence</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="match-objective" value="ctf" />
+                <strong>CTF — Rei da Torre</strong><small>Segure a bandeira da torre</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="match-objective" value="gungame" />
+                <strong>Gun Game</strong><small>Cada eliminação troca a arma</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="match-objective" value="leader_hunt" />
+                <strong>Caça ao Líder</strong><small>O líder vale 3 pontos</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="match-objective" value="zone" />
+                <strong>Zona Móvel</strong><small>Domine a zona que muda de lugar</small>
+              </label>
+            </div>
+          </fieldset>
+        </section>
+
+        <section id="menu-panel-character" class="menu-panel hidden" role="tabpanel" aria-labelledby="menu-tab-character" data-menu-panel="character">
+          <div class="menu-character-fields">
+            <div class="field">
+              <label>Personagem</label>
+              <div class="map-picker-row">
+                <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
+                <div class="map-picker-current">
+                  <strong id="menu-selected-outfit-name">Roupa Comum (Jaqueta)</strong>
+                  <small id="menu-selected-outfit-desc">Sem Acessório · Sem Colete</small>
+                </div>
+                <button type="button" id="btn-open-customize" class="btn btn-secondary btn-map-open">Customizar</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Armas Iniciais (3 Slots)</label>
+              <div class="map-picker-row">
+                <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
+                <div class="map-picker-current">
+                  <strong id="menu-selected-weapon-name">AK-47</strong>
+                  <small id="menu-selected-weapon-desc">Pistola 9mm · Faca</small>
+                </div>
+                <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher</button>
+              </div>
+            </div>
+          </div>
           <button id="btn-create" class="btn btn-primary btn-play-main">▶ Criar Sala (Host)</button>
+        </section>
+      </div>
 
-          <div class="divider"><span>ou entrar por código</span></div>
-
-          <div class="join-row">
-            <input id="room-code-input" type="text" maxlength="8" placeholder="Ex.: D-ABC234" aria-label="Código da sala" autocomplete="off" />
-            <button id="btn-join" class="btn btn-secondary">Entrar</button>
-          </div>
-        </div>
+      <div class="menu-step-nav">
+        <button type="button" id="btn-menu-back" class="btn btn-ghost hidden">← Voltar</button>
+        <button type="button" id="btn-menu-next" class="btn btn-secondary menu-next">Próximo →</button>
       </div>
 
       <p id="menu-status" class="status-text"></p>

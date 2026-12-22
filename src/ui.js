@@ -6,6 +6,7 @@ import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIn
 import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
+import { MenuSteps } from './menu_steps.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -34,6 +35,8 @@ export class UI {
       btnTestInfiniteAmmo: document.getElementById('btn-test-infinite-ammo'),
       btnCloseRulesCatalog: document.getElementById('btn-close-rules-catalog'),
       menuStatus: document.getElementById('menu-status'),
+      btnMenuBack: document.getElementById('btn-menu-back'),
+      btnMenuNext: document.getElementById('btn-menu-next'),
 
       settingsOverlay: document.getElementById('settings-overlay'),
       setSensitivity: document.getElementById('set-sensitivity'),
@@ -75,7 +78,6 @@ export class UI {
       utilSlot1Name: document.getElementById('util-slot-1-name'),
       utilSlot1Cd: document.getElementById('util-slot-1-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
-      objectiveInput: document.getElementById('match-objective'),
       flagHud: document.getElementById('hud-flag-state'),
       flagScoreColumn: document.getElementById('scoreboard-flag-column'),
       flagFinalColumn: document.getElementById('match-end-flag-column'),
@@ -297,7 +299,9 @@ export class UI {
     this._lastUtilText = {};
     this._killFeedToggle = false;
 
+    this._restoreMatchChoices(saved);
     this._bindSelectors();
+    this._bindMenuSteps();
     this._updateMenuAppearanceLabel();
     this._updateMenuSelectedWeaponLabel();
     this._renderRulesCatalog();
@@ -346,6 +350,8 @@ export class UI {
         utilities: [...this.selectedUtilities],
         matchDurationMin: this.matchDurationMin,
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
+        roomMode: this.getRoomMode(),
+        matchObjective: this.getMatchObjective(),
       };
       localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
     } catch {
@@ -376,6 +382,7 @@ export class UI {
     const u0 = GRENADES[this.selectedUtilities[0]] || GRENADES[DEFAULT_UTILITIES[0]];
     const u1 = GRENADES[this.selectedUtilities[1]] || GRENADES[DEFAULT_UTILITIES[1]];
     if (this.el.menuSelectedWeaponName) this.el.menuSelectedWeaponName.textContent = p.name;
+    this._setStepSummary('character', p.name);
     if (this.el.menuSelectedWeaponDesc) this.el.menuSelectedWeaponDesc.textContent = `${s.shortName || s.name} · ${m.shortName || m.name} · ${u0.name}/${u1.name}`;
     if (this.el.menuSelectedWeaponImg) this.el.menuSelectedWeaponImg.src = createWeaponIconDataURL(p.id);
     if (this.el.menuPickPrimary) this.el.menuPickPrimary.textContent = p.name;
@@ -588,10 +595,48 @@ export class UI {
 
   _limitObjectiveOptions() {
     const fpsRoom = this.getRoomMode() === 'normal';
-    const select = this.el.objectiveInput;
-    const ctfOption = select.querySelector('option[value="ctf"]');
-    ctfOption.hidden = ctfOption.disabled = fpsRoom;
-    if (fpsRoom && select.value === 'ctf') select.value = 'deathmatch';
+    const ctfRadio = this.el.menuScreen.querySelector('input[name="match-objective"][value="ctf"]');
+    ctfRadio.disabled = fpsRoom;
+    ctfRadio.closest('label').classList.toggle('hidden', fpsRoom);
+    if (fpsRoom && ctfRadio.checked) this._checkRadio('match-objective', 'deathmatch');
+  }
+
+  _checkRadio(name, value) {
+    for (const radio of this.el.menuScreen.querySelectorAll(`input[name="${name}"]`)) {
+      radio.checked = radio.value === value;
+    }
+  }
+
+  _restoreMatchChoices({ roomMode, matchObjective }) {
+    this._checkRadio('room-mode', Object.hasOwn(ROOM_MODES, roomMode) ? roomMode : 'democracy');
+    this._checkRadio('match-objective', Object.hasOwn(MATCH_OBJECTIVES, matchObjective) ? matchObjective : 'deathmatch');
+  }
+
+  _setStepSummary(stepId, text) {
+    const summary = this.el.menuScreen.querySelector(`[data-step-summary="${stepId}"]`);
+    if (summary) summary.textContent = text;
+  }
+
+  _updateMatchSummaries() {
+    this._setStepSummary('room', ROOM_MODES[this.getRoomMode()].label);
+    this._setStepSummary('objective', MATCH_OBJECTIVES[this.getMatchObjective()].label);
+  }
+
+  _bindMenuSteps() {
+    this.menuSteps = new MenuSteps({
+      tabs: this.el.menuScreen.querySelectorAll('[data-menu-step]'),
+      panels: this.el.menuScreen.querySelectorAll('[data-menu-panel]'),
+      backButton: this.el.btnMenuBack,
+      nextButton: this.el.btnMenuNext,
+    });
+    const rememberChoice = () => {
+      this._updateMatchSummaries();
+      this._saveProfile();
+    };
+    for (const radio of this.el.menuScreen.querySelectorAll('input[name="room-mode"], input[name="match-objective"]')) {
+      radio.addEventListener('change', rememberChoice);
+    }
+    this._updateMatchSummaries();
   }
 
   _objectiveSuffix(objective) {
@@ -826,7 +871,7 @@ export class UI {
         appearance: { ...this.selectedAppearance },
         weaponId: this.selectedWeapon,
         mode: this.getRoomMode(),
-        objective: this.el.objectiveInput.value,
+        objective: this.getMatchObjective(),
         matchMinutes: this.getMatchDurationMinutes(),
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       });
@@ -1044,6 +1089,10 @@ export class UI {
 
   getRoomMode() {
     return this.el.menuScreen.querySelector('input[name="room-mode"]:checked').value;
+  }
+
+  getMatchObjective() {
+    return this.el.menuScreen.querySelector('input[name="match-objective"]:checked').value;
   }
 
   getChaosIntervalSeconds() {
