@@ -159,14 +159,15 @@ const scoreOf = (game, id) => game.objectiveRound.score(id);
 const spotCache = new Map();
 function spotsOf(id) {
   if (!spotCache.has(id)) {
-    let start = performance.now();
-    const spots = findSpots(MAPS[id]);
-    let ms = performance.now() - start;
-    if (ms >= 200) { // repete com cópia do mapa: o computador pode estar ocupado
-      start = performance.now();
-      findSpots({ ...MAPS[id] });
-      ms = Math.min(ms, performance.now() - start);
-    }
+    // menor de três medidas, cada uma com uma cópia do mapa: tempo de CPU, porque o relógio conta os outros processos
+    const runs = [1, 2, 3].map(() => {
+      const start = process.cpuUsage();
+      const spots = findSpots({ ...MAPS[id] });
+      const { user, system } = process.cpuUsage(start);
+      return { spots, ms: (user + system) / 1000 };
+    });
+    const { spots } = runs[0];
+    const ms = Math.min(...runs.map((run) => run.ms));
     spotCache.set(id, { spots, ms });
   }
   return spotCache.get(id);
