@@ -1481,7 +1481,7 @@ export class Game {
         spawnIndex: slot++,
       });
     }
-    this.objective.hideLeaderMarker();
+    this.objective.hideMarkers();
     this._clearPlayers();
     this._hostStartLobbyVote();
   }
@@ -1964,7 +1964,7 @@ export class Game {
           type: MSG.WELCOME,
           objective: this._matchObjective,
           flag: this.flagState,
-          objectiveState: this.objectiveState,
+          objectiveState: this.objective.zone.welcomeState(),
           mapId: this.mapData.id,
           yourSpawnIndex: spawnIndex,
           yourSpawn: { x: remote.x, y: remote.y, z: remote.z, yaw: remote.yaw },
@@ -2048,7 +2048,7 @@ export class Game {
             spawnIndex: this.localPlayer.spawnIndex ?? 0,
           };
         }
-        this.objective.hideLeaderMarker();
+        this.objective.hideMarkers();
         this._clearPlayers();
         this._lobbyPhase = 'voting';
         this.ui.hideLobby();
@@ -3533,6 +3533,7 @@ export class Game {
           if (this.flagState) this._updateFlagDisplay();
           this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
           this.objective.updateLeaderMarker();
+          this.objective.zone.updateView();
           this.world.playerShadows.update(this.players, this.world.findGroundBelow);
           this._updateFirstPersonWeaponSprite(frameDt);
           this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId), this.camera.quaternion);
@@ -3992,6 +3993,7 @@ export class Game {
     if (this.isHost && this.flagRound?.step(this.players, this._gameTimeMs, (p) => this.world.getGroundBelow(p))) {
       this._publishFlag();
     }
+    if (this.isHost) this.objective.zone.step();
     if (this.isHost && this.world.hunter) {
       const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps());
       if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });

@@ -1,17 +1,24 @@
 import { GUN_GAME_EXCLUDED_RULES, GUN_GAME_KNIFE, GunGameRound, gunGameWeaponAt } from './gun_game.js';
 import { LeaderHuntRound } from './leader_hunt.js';
 import { MSG } from './network/protocol.js';
+import { createZoneRound, ZONE_INITIAL_STATE, ZoneObjective } from './zone_objective.js';
 import { WEAPON_CATEGORIES } from './config.js';
 
-const ROUND_BY_OBJECTIVE = { gungame: GunGameRound, leader_hunt: LeaderHuntRound };
+const ROUND_BY_OBJECTIVE = {
+  gungame: () => new GunGameRound(),
+  leader_hunt: () => new LeaderHuntRound(),
+  zone: createZoneRound,
+};
+const EXTRA_STATE_BY_OBJECTIVE = { zone: ZONE_INITIAL_STATE };
 const KNIFE_SLOT = 3;
 
 const scoreIn = (state, id) => state?.scores.find(([playerId]) => playerId === id)?.[1] ?? 0;
 
-// Liga o jogo à rodada do Gun Game e da Caça ao Líder.
+// Liga o jogo à rodada do Gun Game, da Caça ao Líder e da Zona Móvel.
 export class ObjectiveController {
   constructor(game) {
     this.game = game;
+    this.zone = new ZoneObjective(game, this);
   }
 
   get limitsWeapons() {
@@ -21,13 +28,17 @@ export class ObjectiveController {
   start() {
     const { game } = this;
     const objective = game._matchObjective;
-    const Round = ROUND_BY_OBJECTIVE[objective];
-    game.objectiveRound = Round && game.isHost ? new Round() : null;
-    game.objectiveState = Round ? { objective, scores: [], leaderId: null, winnerId: null } : null;
+    const createRound = ROUND_BY_OBJECTIVE[objective];
+    // Só a zona: o estado anterior pode ter deixado o anel no mesmo mapa.
+    game.world?.updateZoneMarker?.(null);
+    game.objectiveRound = createRound && game.isHost ? createRound(game) : null;
+    game.objectiveState = createRound
+      ? { objective, scores: [], leaderId: null, winnerId: null, ...EXTRA_STATE_BY_OBJECTIVE[objective] } : null;
+    this.zone.stamp();
     game._ruleRound.excludedRules = new Set(objective === 'gungame' ? GUN_GAME_EXCLUDED_RULES : []);
     game.ui.setChaosWeaponRestriction(
       this.limitsWeapons || Boolean(game._chaosEffects.forcedWeapon), Boolean(game._chaosEffects.confiscate));
-    if (!Round) return;
+    if (!createRound) return;
     game._pendingWeaponChoice = null;
     this.enrollAll();
   }
@@ -36,8 +47,13 @@ export class ObjectiveController {
     this.game.world?.updateLeaderMarker(null, this.game._gameTimeMs);
   }
 
-  stop() {
+  hideMarkers() {
     this.hideLeaderMarker();
+    this.game.world?.updateZoneMarker?.(null);
+  }
+
+  stop() {
+    this.hideMarkers();
     this.game.objectiveRound = this.game.objectiveState = null;
     this.game._ruleRound.excludedRules = new Set();
   }
@@ -74,7 +90,7 @@ export class ObjectiveController {
   }
 
   publish() {
-    const state = this.game.objectiveRound.snapshot();
+    const state = this.game.objectiveRound.snapshot(this.game._gameTimeMs);
     this.game.net.broadcastEvent({ type: MSG.OBJECTIVE_STATE, mapId: this.game.mapData.id, state });
     this.apply(state);
   }
@@ -89,6 +105,7 @@ export class ObjectiveController {
   receiveWelcome(state) {
     if (!this.game.objectiveState || !state) return;
     this.game.objectiveState = state;
+    this.zone.stamp();
     if (this.game.localPlayer) this.equip(this.game.localPlayer);
     this.refreshDisplay();
   }
@@ -96,6 +113,7 @@ export class ObjectiveController {
   apply(state) {
     const previous = this.game.objectiveState;
     this.game.objectiveState = state;
+    this.zone.stamp();
     if (this.limitsWeapons) {
       for (const player of this.game.players.values()) {
         if (scoreIn(previous, player.id) !== scoreIn(state, player.id)) this.rearm(player);
@@ -152,8 +170,13 @@ export class ObjectiveController {
   refreshDisplay() {
     const { game } = this;
     if (!game.objectiveState) return;
-    game.ui.updateObjectiveHud(game.objectiveState, game.players, game.localPlayer?.id);
+    this.updateHud();
     game._refreshScoreboard();
+  }
+
+  updateHud() {
+    const { game } = this;
+    game.ui.updateObjectiveHud(this.zone.hudState(game.objectiveState), game.players, game.localPlayer?.id);
   }
 
   updateLeaderMarker() {

@@ -41,10 +41,11 @@ Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Dem
 
 Em **Democracia** e **Caos**, o host pode escolher **Mata-mata** ou **CTF — Rei da Torre**. No CTF, pegue a bandeira no topo da torre e ganhe um ponto por segundo de posse. O portador é revelado periodicamente; na morte, a bandeira cai. Se ficar dez segundos sem dono, ela volta ao topo. Pontos de bandeira decidem a partida, e eliminações são o primeiro desempate.
 
-As três salas, inclusive **FPS**, têm também o **Gun Game** e a **Caça ao Líder**.
+As três salas, inclusive **FPS**, têm também o **Gun Game**, a **Caça ao Líder** e a **Zona Móvel**.
 
 - **Gun Game:** cada eliminação com a arma atual avança uma das 15 armas: Minigun, Bazuca, Railgun, Sniper, AK-47, M4A1, Escopeta, Besta, Lança-Chamas, Metralhadora, Lança-Granadas, Desert Eagle, Uzi, Pistola 9mm e Faca. Todos levam a faca o tempo todo. Uma eliminação com a faca avança uma arma e faz a vítima voltar uma. Vence quem elimina com a faca na última arma. Se o tempo acabar antes, vence quem concluiu mais armas. O arsenal, as utilitárias e as regras que impõem, sorteiam ou banem armas ficam desligados.
 - **Caça ao Líder:** uma eliminação vale 1 ponto, e eliminar o líder vale 3. O líder é quem tem sozinho a maior pontuação. Todos os outros veem um marcador dourado sobre ele, mesmo através das paredes.
+- **Zona Móvel:** quem está sozinho na zona ganha 1 ponto por segundo. Com dois ou mais jogadores, ninguém pontua. Eliminações não dão ponto. A zona tem 3,5 m de raio e muda a cada 45 s. O próximo lugar aparece 10 s antes. Vence quem tem mais pontos no fim do tempo.
 
 O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulham e pulam. Os dois percursos de parkour têm curvas, saltos sobre o vazio e checkpoints verdes: se cair, você volta ao último checkpoint. Use **T** para configurar regras e ligar ou desligar a munição infinita sem recarga; use **M** para trocar de arma.
 

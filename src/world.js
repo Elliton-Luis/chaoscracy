@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { LeaderMarker } from './leader_marker.js';
+import { ZoneMarker } from './zone_marker.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
@@ -912,6 +913,12 @@ export class World {
     if (!leader && !this.leaderMarker) return;
     this.leaderMarker ??= new LeaderMarker(this.group);
     this.leaderMarker.update(leader, now);
+  }
+
+  updateZoneMarker(state, localId) {
+    if (!state?.zone && !this.zoneMarker) return;
+    this.zoneMarker ??= new ZoneMarker(this.group);
+    this.zoneMarker.update(state, localId);
   }
 
   addBulletHole(point, normal, lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
