@@ -547,7 +547,7 @@ export const WEAPONS = {
     shortName: 'MINIGUN',
     summary: '1100 RPM · 300 mun. · Recarga 4.5s',
     rpm: 1100, // Muito rápida (~18 tiros/s)
-    damage: 7,
+    damage: 9,
     headshotMultiplier: 1.6,
     pellets: 1,
     magSize: 300,
@@ -563,7 +563,7 @@ export const WEAPONS = {
     tracerSpeed: 210,
     tracerColor: 0xfde047,
     recoilKick: 0.014,
-    recoilImpulse: 1.24, // 18.3 tiros/s * 1.24 (~22.7 m/s²) > gravidade (16.2): dá pra VOAR mirando pro chão!
+    recoilImpulse: 1.488, // 18.3 tiros/s * 1.488 (~27.3 m/s²) > gravidade (16.2): dá pra VOAR mirando pro chão!
     cameraKick: 0.005,
     soundProfile: 'smg',
   },
