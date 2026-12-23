@@ -10,6 +10,7 @@ import { PracticeBot } from './practice_bot.js';
 import { PracticeChallenges } from './practice_challenges.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
 import { ObjectiveController } from './objective_controller.js';
+import { CoupController } from './coup_controller.js';
 import { TeamController } from './team_controller.js';
 import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
@@ -119,6 +120,9 @@ const BLINK_DUST_MIN_SPEED = 2;
 const DEAD_CURSES = ['float', 'mustard', 'slip', 'startle'];
 const CURSE_NOTICE_MS = 2000;
 const MAX_PHYSICS_SUBSTEPS = 4;
+const COUP_ACTION_MESSAGES = new Set([
+  MSG.SHOT, MSG.ROCKET_SPAWN, MSG.GRENADE_THROW, MSG.MELEE_ATTACK, MSG.WEAPON_EFFECT,
+]);
 
 export class Game {
   constructor(container) {
@@ -138,6 +142,7 @@ export class Game {
     this.objectiveRound = null;
     this.objectiveState = null;
     this.teamState = null;
+    this.coupState = null;
     this._strikeSeq = 0;
     this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
@@ -271,6 +276,10 @@ export class Game {
 
   get party() {
     return this._partyController ??= new PartyController(this);
+  }
+
+  get coup() {
+    return this._coupController ??= new CoupController(this);
   }
 
   _loadSettings() {
@@ -981,12 +990,13 @@ export class Game {
     this.ui.showGame(roomCode, chosenWeapon, this._roomMode, this._isTestMode, this._matchObjective);
     this._resetFlagRound();
     this.objective.start();
+    this.coup.start();
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot, this.equippedUtilities);
     this._updateWeaponSwitchHud();
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
     this.ui.setSpawnProtection(true, local.spawnProtectionTimer);
-    this.ui.updateMatchTimer(this._matchRemainingSec, !this._isTestMode);
+    this.ui.updateMatchTimer(this._matchRemainingSec, !this._isTestMode && !this.coup.active);
     this._refreshScoreboard();
 
     this.input.setActive(true);
@@ -1270,7 +1280,7 @@ export class Game {
     this._matchRemainingSec = this._matchDurationMin * 60;
     this._matchEnded = false;
     this.ui.hideMatchEnd();
-    this.ui.updateMatchTimer(this._matchRemainingSec, !this._isTestMode);
+    this.ui.updateMatchTimer(this._matchRemainingSec, !this._isTestMode && !this.coup.active);
     this._resetRuleRound();
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
@@ -1280,6 +1290,7 @@ export class Game {
     this._loadMap(mapId);
     this._resetFlagRound();
     this.objective.start();
+    this.coup.start();
     this._pendingExplosions = [];
     this._flashBlind = 0;
     this._cloakReadyAt = 0;
@@ -1331,9 +1342,9 @@ export class Game {
 
   _canSwitchLocalWeapon(changeLoadout = true, allowWhenDead = false) {
     return this.inMatch && this.localPlayer && (allowWhenDead || this.localPlayer.alive) && !this._ruleVoteOpen &&
-      !(changeLoadout && this.objective.limitsWeapons) &&
+      !(changeLoadout && (this.objective.limitsWeapons || this.coup.blocksLoadout)) &&
       !this._chaosEffects.forcedWeapon && !this._pendingWeaponChoice &&
-      (this._isTestMode || !changeLoadout || this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt);
+      (this._isTestMode || this.coup.active || !changeLoadout || this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt);
   }
 
   _requestLoadoutUpdate(nextLoadout, equipCategory = this.activeLoadoutSlot) {
@@ -1388,9 +1399,9 @@ export class Game {
 
     const canAct = changeLoadout ? true : player.alive;
     const allowed = canAct && category && !this._chaosEffects.forcedWeapon && this._allowsChaosWeapon(weaponId, playerId) &&
-      (changeLoadout || weaponId !== player.weaponId) &&
-      (this._isTestMode || !changeLoadout || this._gameTimeMs >= player.weaponSwitchReadyAt);
-    if (allowed && changeLoadout && !this._isTestMode) {
+      (changeLoadout || weaponId !== player.weaponId) && !(changeLoadout && this.coup.blocksLoadout) &&
+      (this._isTestMode || this.coup.active || !changeLoadout || this._gameTimeMs >= player.weaponSwitchReadyAt);
+    if (allowed && changeLoadout && !this._isTestMode && !this.coup.active) {
       player.weaponSwitchReadyAt = this._gameTimeMs + PLAYER.WEAPON_SWITCH_COOLDOWN_MS;
     }
     const event = {
@@ -1500,7 +1511,8 @@ export class Game {
     this.ui.setArsenalVisible(false);
     this.ui.setMapVoteVisible(false);
     this.ui.setPaused(false);
-    this.ui.updateMatchTimer(0, true);
+    this.ui.updateMatchTimer(0, !this.coup.active);
+    this.coup.view.hide();
     this.input.setActive(false);
     if (document.pointerLockElement) document.exitPointerLock();
     this.ui.updateTeams?.(this.teamState, this.localPlayer?.id);
@@ -1541,6 +1553,7 @@ export class Game {
       });
     }
     this.objective.hideMarkers();
+    this.coup.stop();
     this._clearPlayers();
     this._syncTeamViews();
     this._hostStartLobbyVote();
@@ -1555,6 +1568,7 @@ export class Game {
     this._matchObjective = 'deathmatch';
     this.flagRound = this.flagState = null;
     this.objective.stop();
+    this.coup.stop();
     this.teams.clear();
     this._setScoped(false);
     this._arsenalOpen = false;
@@ -1604,7 +1618,7 @@ export class Game {
       if (document.pointerLockElement) document.exitPointerLock();
       return;
     }
-    if (!this.inMatch || this._ruleVoteOpen || this._roomMode !== 'democracy' || !this.localPlayer) return;
+    if (!this.inMatch || this._ruleVoteOpen || this._roomMode !== 'democracy' || !this.localPlayer || this.coup.active) return;
     const now = performance.now();
     const remainingMs = this._localRuleRequestReadyAt - now;
     if (remainingMs > 0) {
@@ -1647,7 +1661,7 @@ export class Game {
   }
 
   _hostRequestRuleVote(requesterId, now = performance.now()) {
-    if (!this.inMatch || !this.isHost || this._roomMode !== 'democracy') return false;
+    if (!this.inMatch || !this.isHost || this._roomMode !== 'democracy' || this.coup.active) return false;
     if (!this._ruleVoters().has(requesterId)) return false;
     const readyAt = this._ruleRequestCooldowns.get(requesterId) || 0;
     if (now < readyAt) return false;
@@ -1672,7 +1686,8 @@ export class Game {
   }
 
   _hostStartRuleVote(now = performance.now()) {
-    if (!this.inMatch || !this.isHost || this._roomMode !== 'democracy' || !this._ruleRound.start(now)) return;
+    if (!this.inMatch || !this.isHost || this._roomMode !== 'democracy' || this.coup.active ||
+      !this._ruleRound.start(now)) return;
     this._publishRuleVoteState(now);
     this._scheduleRuleVoteDeadline();
   }
@@ -1840,6 +1855,7 @@ export class Game {
   }
 
   _stepRuleVote(now) {
+    if (this.coup.active) return;
     if (this._roomMode === 'chaos') {
       if (this.isHost && !this._matchEnded) {
         const starting = this._ruleRound.nextVoteAt === 0;
@@ -1942,7 +1958,10 @@ export class Game {
 
     const p = this.players.get(peerId);
     if (p) {
-      if (this.isHost) this._dropFlag(p);
+      if (this.isHost) {
+        this._dropFlag(p);
+        this.coup.removePlayer(p);
+      }
       this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
       p.disposeVisuals();
       this.players.delete(peerId);
@@ -1996,6 +2015,11 @@ export class Game {
   _onEventMessage(peerId, msg) {
     if ((!this.inMatch && !this._lobbyPhase) || !msg) return;
     if (this._ruleVoteOpen && !EVENTS_DURING_RULE_VOTE.has(msg.type)) return;
+    if (this.isHost && this.coup.active && COUP_ACTION_MESSAGES.has(msg.type)) {
+      if (this.coup.blocksActions) return;
+      // A utilitária só conta quando sai de verdade: ver _handleIncomingGrenadeThrow.
+      if (msg.type !== MSG.GRENADE_THROW) this.coup.playerFired(peerId);
+    }
 
     switch (msg.type) {
       case MSG.HELLO: {
@@ -2032,6 +2056,7 @@ export class Game {
         });
         this.ui.addPlayerPresenceCard(remote.name, true, remote.appearance);
         this.objective.joinPlayer(peerId);
+        this.coup.admit(remote);
 
         const playersPayload = [...this.players.values()].map((p) => ({
           id: p.id,
@@ -2063,7 +2088,8 @@ export class Game {
           matchRemainingSec: this._matchRemainingSec,
           players: playersPayload,
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
-          ruleVote: this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.nextVoteAt > 0)
+          coupState: this.coup.welcomeState(peerId),
+          ruleVote: !this.coup.active && this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.nextVoteAt > 0)
             ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size, peerId) : null,
           hunterPose: this.world.hunter?.snapshot(),
           companyPose: this.world.company?.snapshot(),
@@ -2083,7 +2109,7 @@ export class Game {
               deaths: 0,
               damageDealt: 0,
               health: remote.health,
-              alive: true,
+              alive: remote.alive,
             },
           },
           peerId
@@ -2185,6 +2211,16 @@ export class Game {
         break;
       }
 
+      case MSG.COUP_STATE: {
+        this.coup.receive(msg);
+        break;
+      }
+
+      case MSG.COUP_USE: {
+        if (this.isHost) this.coup.receiveUse(peerId, msg);
+        break;
+      }
+
       case MSG.TEAM_STATE: {
         this.teams.receive(msg.state);
         break;
@@ -2242,6 +2278,8 @@ export class Game {
           remote.syncVisuals();
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
         }
+        // Antes do fogo: o primeiro estado da rodada limpa a arena.
+        this.coup.receiveWelcome(msg.coupState, msg.players);
         for (const patch of msg.firePatches || []) this._addFirePatch(patch);
         if (msg.ruleVote && this._roomMode !== 'normal') this._applyRuleVoteState(msg.ruleVote);
         if (msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
@@ -2386,7 +2424,7 @@ export class Game {
       }
 
       case MSG.RESPAWN: {
-        this._applyRespawnEvent(msg);
+        if (!(this.isHost && this.coup.active)) this._applyRespawnEvent(msg);
         break;
       }
 
@@ -3187,7 +3225,7 @@ export class Game {
 
   _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null, strikeId = undefined) {
     // Gun Game vencido: nem as outras vítimas do mesmo golpe recebem dano.
-    if (!this.isHost || damage <= 0 || this.objectiveRound?.winnerId) return;
+    if (!this.isHost || damage <= 0 || this.objectiveRound?.winnerId || this.coup.blocksActions) return;
     if (!allowSelf && attackerId === victimId) return;
     const victim = this.players.get(victimId);
     const attacker = this.players.get(attackerId);
@@ -3322,6 +3360,7 @@ export class Game {
   }
 
   _hostKillPlayer(victim, attacker, details, killSource = {}) {
+    if (this.coup.blocksActions) return;
     this._dropFlag(victim);
     if (attacker && attacker !== victim) {
       attacker.kills += 1;
@@ -3336,10 +3375,11 @@ export class Game {
       attackerKills: attacker?.kills,
       attackerStreak: attacker?.killStreak || 0,
       victimDeaths: victim.deaths + 1,
-      respawnTime: PLAYER.RESPAWN_TIME,
+      respawnTime: this.coup.active ? 0 : PLAYER.RESPAWN_TIME,
       ...details,
     };
     this._applyDeathEvent(deathEvent);
+    this.coup.playerDied(victim);
     this.net.broadcastEvent(deathEvent);
     this.teams.recordKill(attacker, victim);
     this.objective.recordKill({ attackerId: deathEvent.attackerId, victimId: victim.id, ...killSource });
@@ -3578,6 +3618,7 @@ export class Game {
         Boolean(msg.isHead),
         fellIntoVoid
       );
+      this.ui.setRoundWait?.(this.coup.active);
       this.audio.playDeath();
     }
   }
@@ -3657,7 +3698,7 @@ export class Game {
       if (this.inMatch && !this._matchEnded) this._stepRuleVote(now);
       if (this.inMatch && !this._ruleVoteOpen && !wasVoting && !this._matchEnded &&
           !(this._isTestMode && this.ui.isRulesCatalogOpen())) {
-        if (!this._isTestMode && this._matchRemainingSec > 0) {
+        if (!this._isTestMode && !this.coup.active && this._matchRemainingSec > 0) {
           this._matchRemainingSec = Math.max(0, this._matchRemainingSec - frameDt);
           this.ui.updateMatchTimer(this._matchRemainingSec, true);
           this.teams.stepClock();
@@ -3924,6 +3965,8 @@ export class Game {
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
+      if (this.coup.blocksMovement) Object.assign(moveInput, { moveX: 0, moveZ: 0, jump: false, sprint: false });
+      if (this.coup.blocksActions) moveInput.fire = false;
       moveInput.manualJump = moveInput.jump;
       if (this._chaosEffects.autoJump) moveInput.jump = true;
       if (local.oddStatus.mustard > this._gameTimeMs) moveInput.jump = moveInput.manualJump = moveInput.sprint = false;
@@ -4207,6 +4250,7 @@ export class Game {
         this._hostProcessHit(null, victim.id, damage, false, false, null, CRYSTAL_BOSS_NAME));
     }
     this.party.step();
+    this.coup.step();
 
     // Atualiza mísseis/RPGs voando no ar (com fumaça na cauda e detecção de impacto)
     this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId) => {
@@ -4286,7 +4330,7 @@ export class Game {
   // ---- Granada (G), Flashbang (F), Bomba de Recursão (Q) e Molotov (C) ----
 
   _throwGrenade(grenadeId) {
-    if (this._chaosEffects.forcedWeapon || this.objective.limitsWeapons) return;
+    if (this._chaosEffects.forcedWeapon || this.objective.limitsWeapons || this.coup.blocksActions) return;
     const cfg = GRENADES[grenadeId];
     const local = this.localPlayer;
     if (!cfg || !local?.alive) return;
@@ -4298,6 +4342,7 @@ export class Game {
       return;
     }
 
+    this.coup.playerFired(local.id);
     this._lastUtilityThrowAt.set(grenadeId, this._gameTimeMs);
     if (!infinite) this._grenadeCooldowns[grenadeId] = cfg.cooldown;
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(infinite));
@@ -4347,6 +4392,7 @@ export class Game {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
     if (!cfg) return;
+    if (this.isHost && !this.players.get(shooterId)?.alive) return;
     if (this.isHost && this.objective.limitsWeapons && cfg.id !== 'mgl') return;
     if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher', shooterId) ||
       (this.isHost && this.players.get(shooterId)?.weaponId !== 'grenade_launcher'))) return;
@@ -4367,6 +4413,7 @@ export class Game {
       shooter.spawnProtectionTimer = 0;
     }
 
+    if (this.isHost) this.coup.playerFired(shooterId);
     this._markChaosShooter(this.players.get(shooterId));
     this.audio.playThrow(msg.origin);
     const launcherWeapon = msg.weaponId && WEAPONS[msg.weaponId]?.isGrenadeLauncher ? WEAPONS[msg.weaponId] : null;
@@ -4881,7 +4928,7 @@ export class Game {
 
   _performMeleeSkill() {
     const cfg = this.weapon.config;
-    if (!cfg?.melee || !cfg.skill) return;
+    if (!cfg?.melee || !cfg.skill || this.coup.blocksActions) return;
     if (this.localPlayer.oddStatus.startle > this._gameTimeMs || (cfg.skill.type === 'foam' && this.localPlayer.grounded)) {
       this.audio.playEmptyClick();
       return;
@@ -4914,7 +4961,8 @@ export class Game {
     const local = this.localPlayer;
     const cfg = this.weapon.config;
     const skill = cfg.skill;
-    if (!local || !cfg?.melee) return;
+    if (!local || !cfg?.melee || this.coup.blocksActions) return;
+    this.coup.playerFired(local.id);
 
     // Atacar encerra proteção de respawn
     local.spawnProtectionTimer = 0;
@@ -5345,6 +5393,8 @@ export class Game {
   _performLocalShot() {
     const local = this.localPlayer;
     const cfg = this.weapon.config;
+    if (this.coup.blocksActions) return;
+    this.coup.playerFired(local.id);
 
     if (cfg.melee) {
       this._performLocalMelee(false);
@@ -5659,6 +5709,8 @@ export class Game {
   _syncCamera(ignoreEffects = false) {
     const local = this.localPlayer;
     if (!local) return;
+
+    if (this.coup.watchAlly()) return;
 
     // Ao morrer, a câmera sobe suavemente durante os 3 segundos olhando para baixo
     if (!local.alive) {

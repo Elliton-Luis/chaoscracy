@@ -12,7 +12,9 @@ export const TEAM_COLORS = [
 ];
 export const DEFAULT_TEAM_COLOR = 'blue';
 export const TEAM_SIZES = [2, 3, 4];
-export const TEAM_OBJECTIVES = ['deathmatch', 'ctf', 'zone'];
+export const TEAM_OBJECTIVES = ['deathmatch', 'ctf', 'zone', 'coup'];
+// Objetivos que só existem com times: sem tamanho válido, vale o menor.
+export const TEAM_ONLY_OBJECTIVES = ['coup'];
 
 const TEAM_COUNT = 2;
 const BALANCE_DIFFERENCE = 2;
@@ -24,8 +26,10 @@ export function oppositeTeamColor(colorId) {
 }
 
 export function normalizeTeamSettings(objective, raw) {
-  if (!TEAM_OBJECTIVES.includes(objective) || !TEAM_SIZES.includes(raw?.size)) return null;
-  return { size: raw.size, colorId: colorIndex(raw.colorId) < 0 ? DEFAULT_TEAM_COLOR : raw.colorId };
+  if (!TEAM_OBJECTIVES.includes(objective)) return null;
+  const size = TEAM_SIZES.includes(raw?.size) ? raw.size : TEAM_ONLY_OBJECTIVES.includes(objective) && TEAM_SIZES[0];
+  if (!size) return null;
+  return { size, colorId: colorIndex(raw?.colorId) < 0 ? DEFAULT_TEAM_COLOR : raw.colorId };
 }
 
 export function areAllies(playerA, playerB) {
@@ -84,6 +88,11 @@ export class TeamMatch {
     if (team === null) return false;
     this.points[team] += points;
     return true;
+  }
+
+  // Soma a rodada mesmo para um time que ficou sem membros.
+  addTeamPoint(team) {
+    this.points[team] += 1;
   }
 
   lockCounts() {

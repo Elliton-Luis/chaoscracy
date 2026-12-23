@@ -1163,6 +1163,7 @@ export class UI {
   }
 
   showMenu() {
+    this._stopWatching();
     this.setPracticeChallenges(null);
     this.setTestRules(null);
     this.el.rulesCatalogOverlay.classList.add('hidden');
@@ -1182,7 +1183,7 @@ export class UI {
     this._currentRoomCode = roomCode;
     this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
-    this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy');
+    this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy' || objective === 'coup');
     this._keyLabel(this.el.btnPauseRulesCatalog).textContent = testMode ? 'Configurar Regras (T)' : 'Todas as Regras';
     this.setActiveWeapon(weaponConfig);
     this.el.menuScreen.classList.add('hidden');
@@ -1924,7 +1925,8 @@ export class UI {
       this.el.btnMatchRematch.classList.toggle('hidden', !isHost);
     }
     if (this.el.matchEndStatus) {
-      const reason = winnerId ? 'Gun Game concluído!' : 'Tempo esgotado!';
+      let reason = winnerId ? 'Gun Game concluído!' : 'Tempo esgotado!';
+      if (objective === 'coup') reason = 'Golpe de Estado concluído!';
       this.el.matchEndStatus.textContent = isHost
         ? `${reason} Clique em Votar Mapa para votar o próximo mapa.`
         : `${reason} Aguardando o Host iniciar a próxima partida...`;
@@ -1991,6 +1993,7 @@ export class UI {
   }
 
   _applyLowHealthVisuals(health, maxHealth, isDead = false) {
+    if (this._watching) [health, isDead] = [maxHealth, false];
     const ratio = Math.max(0, Math.min(1, health / maxHealth));
     // Começa a ficar cinza e vermelho abaixo de 75% de vida, ficando mais intenso até 0 HP
     const severity = isDead ? 1 : (ratio >= 0.75 ? 0 : (0.75 - ratio) / 0.75);
@@ -2151,6 +2154,7 @@ export class UI {
   }
 
   setDeathState(dead, killerName = '', countdown = 0, weaponName = '', weaponId = '', isHead = false, fellIntoVoid = false) {
+    this._stopWatching();
     this.el.deathOverlay.classList.toggle('hidden', !dead);
     if (dead) {
       this.el.deathBy.textContent = fellIntoVoid ? 'Você caiu no vazio' : killerName ? `Eliminado por ${killerName}` : 'Você foi eliminado';
@@ -2171,6 +2175,26 @@ export class UI {
     } else {
       this._applyLowHealthVisuals(100, 100, false);
     }
+  }
+
+  // No Golpe de Estado ninguém renasce no meio da rodada, e a tela fica livre para assistir.
+  setRoundWait(waiting) {
+    this.el.deathOverlay.classList.toggle('is-spectating', waiting);
+    this._stopWatching();
+    if (waiting) this._watchTimer = setTimeout(() => this._startWatching(), WATCH_DELAY_MS);
+  }
+
+  // Passado o susto da morte, a cena fica limpa para assistir ao aliado.
+  _startWatching() {
+    this._watching = true;
+    this.el.deathOverlay.classList.add('is-watching');
+    this._applyLowHealthVisuals(100, 100);
+  }
+
+  _stopWatching() {
+    clearTimeout(this._watchTimer);
+    this._watching = false;
+    this.el.deathOverlay.classList.remove('is-watching');
   }
 
   updateRespawnCountdown(countdown) {

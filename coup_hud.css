@@ -1,0 +1,269 @@
+/* HUD do Golpe de Estado. As cores --urna-* mudam sozinhas no modo escuro. */
+.coup-hud,
+.coup-action {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  color: var(--urna-ink);
+  font-family: var(--urna-pixel-font);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.coup-hud {
+  top: 58px;
+}
+
+.coup-hud-panel,
+.coup-note,
+.coup-action {
+  padding: 3px 12px;
+  background: var(--urna-screen);
+  border: 3px solid var(--urna-outline);
+  box-shadow: 0 3px 0 var(--urna-plastic-side);
+  text-align: center;
+}
+
+.coup-hud.hidden,
+.coup-action.hidden,
+.coup-action-bar.hidden,
+.coup-note:empty {
+  display: none;
+}
+
+.coup-hud-line {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.coup-hud-line strong {
+  font-size: 24px;
+}
+
+.coup-action {
+  top: 64%;
+  min-width: 260px;
+}
+
+.coup-action-bar {
+  width: 100%;
+  height: 12px;
+  border: 2px solid var(--urna-ink);
+  background: var(--urna-screen-dim);
+}
+
+#coup-action-fill {
+  height: 100%;
+  width: 0;
+  background: var(--urna-ink);
+}
+
+/* Com o Golpe de Estado, o topo se arruma para não cobrir o nome da sala nem a mira. */
+#hud.is-coup .hud-top-left {
+  max-width: 300px;
+}
+
+#hud.is-coup .hud-top-center {
+  width: max-content;
+  max-width: calc(100% - 16px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+#hud.is-coup .hud-on-fire {
+  top: 142px;
+}
+
+#hud.is-coup .hud-combo-banner {
+  top: 180px;
+}
+
+@media (max-width: 1150px) {
+  #hud.is-coup .hud-top-left {
+    max-width: 200px;
+  }
+
+  #hud.is-coup .hud-top-center {
+    max-width: calc(100% - 440px);
+  }
+}
+
+.round-wait-note {
+  display: none;
+}
+
+#death-overlay.is-spectating {
+  align-items: flex-end;
+  padding-bottom: 70px;
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+#death-overlay.is-spectating .death-box {
+  padding: 8px 20px;
+}
+
+#death-overlay.is-spectating .death-box h2 {
+  margin-bottom: 2px;
+  font-size: 20px;
+}
+
+#death-overlay.is-spectating .respawn-timer {
+  display: none;
+}
+
+#death-overlay.is-spectating .round-wait-note {
+  display: block;
+  margin-top: 10px;
+}
+
+/* As telas estreitas ficam no fim: elas valem mais que as regras acima. */
+@media (max-width: 700px) {
+  #hud.is-coup .hud-top-center {
+    max-width: calc(100% - 16px);
+  }
+
+  #hud.is-coup .coup-hud {
+    top: 96px;
+    font-size: 15px;
+  }
+
+  #hud.is-coup .coup-hud-line strong {
+    font-size: 18px;
+  }
+
+  #hud.is-coup .hud-on-fire {
+    top: 194px;
+  }
+
+  #hud.is-coup .hud-combo-banner {
+    top: 228px;
+  }
+
+  #hud.is-coup .hud-top-left,
+  #hud.is-coup .hud-top-right {
+    top: 262px;
+    max-width: calc(50% - 22px);
+    max-height: calc(100% - 512px);
+  }
+
+  #hud.is-coup .coup-action {
+    top: auto;
+    bottom: 188px;
+  }
+
+  #death-overlay.is-spectating {
+    padding-bottom: 188px;
+  }
+
+  #death-overlay.is-spectating .death-box {
+    padding: 6px 16px;
+  }
+
+  #death-overlay.is-spectating .death-killer {
+    font-size: 13px;
+  }
+
+  #death-overlay.is-spectating .death-weapon-row {
+    margin-top: 4px;
+    padding: 3px 8px;
+  }
+
+  #death-overlay.is-spectating .death-weapon-row img {
+    width: 40px;
+    height: 22px;
+  }
+
+  #death-overlay.is-spectating .round-wait-note {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 700px) and (max-height: 420px) {
+  #hud.is-coup .hud-top-center {
+    max-width: calc(100% - 340px);
+  }
+
+  #hud.is-coup .coup-hud {
+    top: 84px;
+    max-width: calc(100% - 340px);
+    font-size: 14px;
+  }
+
+  #hud.is-coup .hud-top-left,
+  #hud.is-coup .hud-top-right {
+    top: 8px;
+    max-width: 150px;
+    max-height: 196px;
+  }
+
+  #hud.is-coup .hud-on-fire {
+    top: 192px;
+  }
+
+  #hud.is-coup .hud-combo-banner {
+    left: 84px;
+    top: 210px;
+  }
+
+  /* Deitado não sobra faixa no centro: a ação fica acima da barra de vida. */
+  #hud.is-coup .coup-action {
+    bottom: 66px;
+    left: 8px;
+    width: 150px;
+    min-width: 0;
+    transform: none;
+    font-size: 14px;
+  }
+
+  /* Ao assistir, a caixa vai para a direita e deixa a mira e o placar livres. */
+  #death-overlay.is-spectating {
+    justify-content: flex-end;
+    padding-right: 8px;
+    padding-bottom: 170px;
+  }
+
+  #death-overlay.is-spectating .death-box {
+    max-width: 160px;
+    padding: 6px 8px;
+  }
+}
+
+/* Assistindo: sobra uma linha no rodapé, acima das utilitárias. */
+#death-overlay.is-spectating.is-watching {
+  padding-bottom: 76px;
+}
+
+#death-overlay.is-spectating.is-watching .death-box {
+  padding: 3px 12px;
+  border-width: 1px;
+}
+
+#death-overlay.is-watching :is(h2, .death-killer, .death-weapon-row) {
+  display: none;
+}
+
+#death-overlay.is-spectating.is-watching .round-wait-note {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  #death-overlay.is-spectating.is-watching {
+    padding-bottom: 188px;
+  }
+}
+
+@media (max-width: 700px) and (max-height: 420px) {
+  #death-overlay.is-spectating.is-watching {
+    padding-bottom: 170px;
+  }
+}

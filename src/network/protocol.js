@@ -44,6 +44,8 @@ export const MSG = {
   PARTY_STATE: 'party_state',
   PARTY_WARP: 'party_warp',
   PARTY_METEOR: 'party_meteor',
+  COUP_STATE: 'coup_state',
+  COUP_USE: 'coup_use',
 };
 
 export const ROOM_MODES = {

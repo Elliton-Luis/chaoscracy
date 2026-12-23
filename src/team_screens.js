@@ -1,5 +1,5 @@
 // Desenha os times no menu, na sala, no placar e no topo da partida.
-import { DEFAULT_TEAM_COLOR, normalizeTeamSettings, oppositeTeamColor, TEAM_COLORS, TEAM_OBJECTIVES, TEAM_SIZES } from './teams.js';
+import { DEFAULT_TEAM_COLOR, normalizeTeamSettings, oppositeTeamColor, TEAM_COLORS, TEAM_OBJECTIVES, TEAM_ONLY_OBJECTIVES, TEAM_SIZES } from './teams.js';
 import { localTeamOf, teamName, teamTextColor } from './team_view.js';
 
 const FREE_FOR_ALL = '0';
@@ -25,10 +25,13 @@ export function savedTeamChoice({ teamSize, teamColor }) {
 // Atualiza o passo Times e devolve o resumo da aba.
 export function renderTeamMenu(screen, { colorField, colorPreview, soloNote }, objective) {
   const soloObjective = !TEAM_OBJECTIVES.includes(objective);
+  const teamOnly = TEAM_ONLY_OBJECTIVES.includes(objective);
+  const impliedSize = teamOnly && checkedValue(screen, 'team-size') === FREE_FOR_ALL ? String(TEAM_SIZES[0]) : null;
   for (const radio of screen.querySelectorAll('input[name="team-size"]')) {
-    if (radio.value === FREE_FOR_ALL) continue;
-    radio.disabled = soloObjective;
-    radio.closest('label').classList.toggle('disabled', soloObjective);
+    const disabled = radio.value === FREE_FOR_ALL ? teamOnly : soloObjective;
+    radio.disabled = disabled;
+    radio.closest('label').classList.toggle('disabled', disabled);
+    radio.closest('label').classList.toggle('implied', radio.value === impliedSize);
   }
   soloNote?.classList.toggle('hidden', !soloObjective);
   const settings = normalizeTeamSettings(objective, readTeamChoice(screen));

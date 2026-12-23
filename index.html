@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./menu.css" />
   <link rel="stylesheet" href="./urna_windows.css" />
+  <link rel="stylesheet" href="./coup_hud.css" />
   <link rel="stylesheet" href="./menu_dark.css" />
   <!-- Tema do menu antes da primeira pintura; a mesma regra de src/menu_theme.js -->
   <script>
@@ -164,6 +165,11 @@
                   <input type="radio" name="match-objective" value="zone" />
                   <strong>Zona Móvel</strong><small>Domine a zona que muda de lugar</small>
                   <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#zone" /></svg>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="coup" />
+                  <strong>Golpe de Estado</strong><small>Sabotadores contra Mesários, por rodadas</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#coup" /></svg>
                 </label>
               </div>
             </fieldset>
@@ -604,6 +610,19 @@
       </div>
     </div>
 
+    <div id="coup-hud" class="coup-hud hidden">
+      <div class="coup-hud-panel">
+        <div class="coup-hud-line"><span id="coup-phase"></span><strong id="coup-clock"></strong></div>
+        <span id="coup-alive"></span>
+      </div>
+      <strong id="coup-note" class="coup-note"></strong>
+    </div>
+
+    <div id="coup-action" class="coup-action hidden" role="status">
+      <span id="coup-action-text"></span>
+      <div id="coup-action-bar" class="coup-action-bar"><div id="coup-action-fill"></div></div>
+    </div>
+
     <div id="hud-on-fire" class="hud-on-fire hidden">🔥 ON FIRE · <strong id="hud-on-fire-name"></strong></div>
     <div id="hud-combo-banner" class="hud-combo-banner hidden">COMBO x2</div>
 
@@ -679,6 +698,7 @@
         <span id="death-weapon-name"></span>
       </div>
       <p class="respawn-timer">Respawn em <span id="respawn-countdown">3.0</span>s</p>
+      <p class="round-wait-note">Você volta na próxima rodada</p>
     </div>
   </div>
 

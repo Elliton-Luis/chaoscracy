@@ -8,9 +8,10 @@ export const MATCH_OBJECTIVES = {
   gungame: { label: 'Gun Game', scoreLabel: 'Armas' },
   leader_hunt: { label: 'Caça ao Líder', scoreLabel: 'Pontos' },
   zone: { label: 'Zona Móvel', scoreLabel: 'Pontos' },
+  coup: { label: 'Golpe de Estado', scoreLabel: '' },
 };
 
-const EVERY_ROOM_OBJECTIVES = new Set(['gungame', 'leader_hunt', 'zone']);
+const EVERY_ROOM_OBJECTIVES = new Set(['gungame', 'leader_hunt', 'zone', 'coup']);
 
 export function normalizeMatchObjective(roomMode, objective) {
   if (EVERY_ROOM_OBJECTIVES.has(objective)) return objective;

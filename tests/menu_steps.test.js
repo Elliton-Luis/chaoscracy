@@ -167,7 +167,7 @@ test('T-05 comp. 7: cancelar o arsenal devolve o resumo à arma anterior', (t) =
 test('T-05 comp. 8: cada cartão de objetivo mostra o nome e a frase, na ordem', (t) => {
   const menu = mountMenu(t);
   const radios = menu.$('#match-objective-options').querySelectorAll('input[type="radio"][name="match-objective"]');
-  assert.deepEqual(radios.map((radio) => radio.value), ['deathmatch', 'ctf', 'gungame', 'leader_hunt', 'zone']);
+  assert.deepEqual(radios.map((radio) => radio.value), ['deathmatch', 'ctf', 'gungame', 'leader_hunt', 'zone', 'coup']);
   const texts = radios.map((radio) => radio.closest('label.mode-card')?.textContent.replace(/\s+/g, ' ').trim());
   [['Mata-mata', 'Quem elimina mais vence'], ['CTF — Rei da Torre', 'Segure a bandeira da torre'],
     ['Gun Game', 'Cada eliminação troca a arma'], ['Caça ao Líder', 'O líder vale 3 pontos'],

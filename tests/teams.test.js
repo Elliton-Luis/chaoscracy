@@ -28,7 +28,7 @@ test('interface: 8 cores em ordem de matiz, com passo de 45, e as constantes', (
   assert.ok(need('TEAM_COLORS').every((c) => typeof c.hex === 'number'));
   assert.equal(need('DEFAULT_TEAM_COLOR'), 'blue');
   assert.deepEqual(need('TEAM_SIZES'), [2, 3, 4]);
-  assert.deepEqual(need('TEAM_OBJECTIVES'), ['deathmatch', 'ctf', 'zone']);
+  assert.deepEqual(need('TEAM_OBJECTIVES'), ['deathmatch', 'ctf', 'zone', 'coup']);
 });
 
 test('comp. 1: os três objetivos aceitam os tamanhos 2, 3 e 4', () => {

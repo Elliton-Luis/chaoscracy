@@ -381,12 +381,18 @@
 }
 
 /* Times desativados: a escolha guardada continua no campo, e a tela mostra o que vale agora */
-.team-size-options:has(.disabled input:checked) .mode-card:first-child {
+.team-size-options .mode-card.implied {
   background: var(--urna-ink);
   color: var(--urna-screen);
 }
 
-.team-size-options:has(.disabled input:checked) .mode-card:first-child input {
+.team-size-options:has(.disabled input:checked) .mode-card:first-child:not(.disabled) {
+  background: var(--urna-ink);
+  color: var(--urna-screen);
+}
+
+.team-size-options .mode-card.implied input,
+.team-size-options:has(.disabled input:checked) .mode-card:first-child:not(.disabled) input {
   background: var(--urna-vote-mark) center / 16px 16px no-repeat;
 }
 

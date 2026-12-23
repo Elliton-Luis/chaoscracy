@@ -702,12 +702,12 @@ test('comp. 19: a votação dura 15 s, a primeira etapa com continuação dura 7
 
 // ---- Interface ----
 
-test('comp. 15 e 19: index.html tem os cinco objetivos e o relógio inicial em 15s', () => {
+test('comp. 15 e 19: index.html tem os seis objetivos e o relógio inicial em 15s', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const radios = createFakeDocument(html).querySelectorAll('#match-objective-options input[name="match-objective"]');
   const options = radios.map((radio) => [radio.value, radio.closest('label').querySelector('strong').textContent]);
   assert.deepEqual(options, [['deathmatch', 'Mata-mata'], ['ctf', 'CTF — Rei da Torre'],
-    ['gungame', 'Gun Game'], ['leader_hunt', 'Caça ao Líder'], ['zone', 'Zona Móvel']]);
+    ['gungame', 'Gun Game'], ['leader_hunt', 'Caça ao Líder'], ['zone', 'Zona Móvel'], ['coup', 'Golpe de Estado']]);
   assert.match(html, /id="rule-vote-timer">15s</);
 });
 
