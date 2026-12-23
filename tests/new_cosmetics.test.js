@@ -22,7 +22,8 @@ const FULL_LOOK = { outfit: 'polo_branca', headgear: 'headphones', vest: 'backpa
 // Task 18: a aparência ganhou `colors`, com tudo em `original`.
 // Task 22: duas vagas de detalhe.
 const COLOR_SLOTS = ['outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin', 'outfitTrim', 'pantsTrim'];
-const SAVED_LOOK = { ...FULL_LOOK, pants: 'none', colors: Object.fromEntries(COLOR_SLOTS.map((slot) => [slot, 'original'])) };
+// Task 20: a aparência ganhou `hairstyle`.
+const SAVED_LOOK = { ...FULL_LOOK, pants: 'none', hairstyle: 'default', colors: Object.fromEntries(COLOR_SLOTS.map((slot) => [slot, 'original'])) };
 const serializeLook = (look) => JSON.stringify(Object.entries(look).sort());
 const WHITE = 0xf1f5f9;
 const BURGUNDY = 0x7f1d3a;

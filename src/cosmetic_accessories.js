@@ -18,7 +18,7 @@ const GLASSES_FRAME_COLOR = 0x78350f;
 const GLASSES_LENS_COLOR = 0xbae6fd;
 const CLEFT_BRIGHTNESS = 0.7;
 
-function addBox(parent, material, size, position) {
+export function addBox(parent, material, size, position) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
   mesh.position.set(...position);
   parent.add(mesh);

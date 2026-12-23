@@ -551,7 +551,8 @@ export class UI {
     const vest = COSMETICS.vests[this.selectedAppearance.vest] || COSMETICS.vests.none;
     const pants = COSMETICS.pants[this.selectedAppearance.pants] || COSMETICS.pants.none;
     this.el.menuSelectedOutfitName.textContent = outfit.name;
-    const extras = [pants.id !== 'none' ? pants.name : null, head.id !== 'none' ? head.name : null, face.id !== 'none' ? face.name : null, vest.id !== 'none' ? vest.name : null].filter(Boolean);
+    const hair = COSMETICS.hairstyles[this.selectedAppearance.hairstyle] || COSMETICS.hairstyles.default;
+    const extras = [pants.id !== 'none' ? pants.name : null, hair.id !== 'default' ? hair.name : null, head.id !== 'none' ? head.name : null, face.id !== 'none' ? face.name : null, vest.id !== 'none' ? vest.name : null].filter(Boolean);
     this.el.menuSelectedOutfitDesc.textContent = extras.length > 0 ? extras.join(' · ') : 'Visual padrão';
     if (this.el.menuSelectedOutfitImg) {
       this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent',
@@ -567,6 +568,7 @@ export class UI {
     const mapKey =
       tab === 'outfit' ? 'outfits' :
       tab === 'pants' ? 'pants' :
+      tab === 'hairstyle' ? 'hairstyles' :
       tab === 'headgear' ? 'headgears' :
       tab === 'face' ? 'faces' :
       tab === 'vest' ? 'vests' : 'skinTones';
@@ -576,6 +578,10 @@ export class UI {
     // Os ícones do rosto recebem a pele em uso, para a barba por fazer.
     const faceSkinHex = tab === 'face' ? skinInUseHex(this.selectedAppearance) : null;
 
+    // Os ícones do cabelo partem da cor de cabelo da roupa.
+    const outfitHair = COSMETICS.outfits[this.selectedAppearance.outfit]?.hairColor ?? 0x2b2118;
+    const hairHex = tab === 'hairstyle' ? `#${outfitHair.toString(16).padStart(6, '0')}` : null;
+
     for (const item of items) {
       const active = this.selectedAppearance[tab] === item.id;
       const btn = document.createElement('button');
@@ -583,7 +589,7 @@ export class UI {
       btn.className = `cust-card${active ? ' selected' : ''}`;
       btn.dataset.custValue = item.id;
 
-      const iconUrl = createCosmeticIconDataURL(tab, item.id, faceSkinHex || item.previewColor || item.hex || '#64748b',
+      const iconUrl = createCosmeticIconDataURL(tab, item.id, faceSkinHex || hairHex || item.previewColor || item.hex || '#64748b',
         'transparent', active ? this.selectedAppearance.colors : null,
         skinInUseHex({ ...this.selectedAppearance, outfit: tab === 'outfit' ? item.id : this.selectedAppearance.outfit }));
       if (iconUrl) {
@@ -2389,7 +2395,9 @@ export class UI {
                     ? headHex('#f97316')
                     : headId === 'bear_beanie'
                       ? headHex('#eadfc8')
-                      : pieceHex(app.colors, 'hair', toHex(outfit.hairColor ?? 0x2b2118));
+                      : COSMETICS.hairstyles[app.hairstyle]?.bald
+                        ? skinHex
+                        : pieceHex(app.colors, 'hair', toHex(outfit.hairColor ?? 0x2b2118));
       const accentHex = pieceHex(app.colors, 'outfit', outfit.previewColor || '#64748b');
 
       const head = document.createElement('div');

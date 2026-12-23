@@ -24,6 +24,7 @@ export function normalizeAppearance(raw, fallbacks = DEFAULT_APPEARANCE) {
     vest: pick(COSMETICS.vests, 'vest'),
     face: pick(COSMETICS.faces, 'face'),
     pants: resolvePantsId(source.pants),
+    hairstyle: pick(COSMETICS.hairstyles, 'hairstyle'),
     skinTone: pick(COSMETICS.skinTones, 'skinTone'),
     colors: normalizePieceColors(source.colors),
   };

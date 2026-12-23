@@ -6,7 +6,8 @@ import { hasOutfitTrim, PIECE_COLORS } from './piece_colors.js';
 const ROWS_BY_TAB = {
   outfit: [['outfit', 'Roupa'], ['outfitTrim', 'Detalhes']],
   pants: [['pants', 'Calça'], ['pantsTrim', 'Detalhes'], ['shoes', 'Calçado']],
-  headgear: [['headgear', 'Peça'], ['hair', 'Cabelo']],
+  hairstyle: [['hair', 'Cabelo']],
+  headgear: [['headgear', 'Peça']],
   face: [['face', 'Peça']],
   vest: [['vest', 'Peça']],
   skinTone: [['skin', 'Pele']],

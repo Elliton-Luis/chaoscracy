@@ -1,6 +1,7 @@
 // Centralização de todos os atributos modificáveis do jogo.
 // Estruturado para facilitar balanceamento e futuras expansões (novas armas, skins, mapas, modos).
 
+import { HAIRSTYLES } from './hairstyles.js';
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 import { SKY_MAPS } from './sky_maps.js';
@@ -343,6 +344,7 @@ export const COSMETICS = {
       shoeColor: 0x292524, footwear: 'flipFlop', length: 0.38,
     },
   },
+  hairstyles: HAIRSTYLES,
   skinTones: {
     claro: { id: 'claro', name: 'Claro', color: 0xe6bc98, hex: '#e6bc98' },
     medio: { id: 'medio', name: 'Médio', color: 0xd9a982, hex: '#d9a982' },
@@ -363,6 +365,7 @@ export const DEFAULT_APPEARANCE = {
   vest: 'none',
   face: 'none',
   pants: 'none',
+  hairstyle: 'default',
   skinTone: 'medio',
   colors: {
     outfit: 'original', pants: 'original', shoes: 'original', headgear: 'original',

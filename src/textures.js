@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { ODD_WEAPON_ART } from './odd_weapon_art.js';
 import { drawGoldenSword } from './golden_sword.js';
 import { COSMETICS } from './config.js';
+import { drawHairstyleIcon } from './hairstyle_icons.js';
 import { pantsDetailColor, paintOutfit, pieceHex } from './piece_colors.js';
 import { mulberry32 } from './seeded_random.js';
 import { isStubble, stubbleColor, stubbleOpacity } from './stubble.js';
@@ -1698,16 +1699,17 @@ const _cosmeticIconCache = new Map();
 
 export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b', background = '#11161d', colors = null,
   skinHex = '#d9a982') {
-  const slot = category === 'skinTone' ? 'skin' : category;
+  const slot = { skinTone: 'skin', hairstyle: 'hair' }[category] ?? category;
   const paint = (original) => pieceHex(colors, slot, original);
   const bodyHex = paint(colorHex);
   const shoeHex = category === 'pants' ? pieceHex(colors, 'shoes', '') : '';
-  // Só a manga curta mostra o braço: nos outros ícones a pele não entra na chave.
-  const armHex = category === 'outfit' && COSMETICS.outfits[itemId]?.plainTee ? skinHex : '';
+  // Só a manga curta e os cabelos mostram a pele: nos outros ícones ela não entra na chave.
+  const showsSkin = category === 'hairstyle' || (category === 'outfit' && COSMETICS.outfits[itemId]?.plainTee);
+  const shownSkinHex = showsSkin ? skinHex : '';
   const trimHex = category === 'outfit' || category === 'pants'
     ? pieceHex(colors, `${category}Trim`, '')
     : '';
-  const key = `${category}:${itemId}:${background}:${bodyHex}:${paint('')}:${shoeHex}:${trimHex}:${colorHex}:${armHex}`;
+  const key = `${category}:${itemId}:${background}:${bodyHex}:${paint('')}:${shoeHex}:${trimHex}:${colorHex}:${shownSkinHex}`;
   if (_cosmeticIconCache.has(key)) return _cosmeticIconCache.get(key);
   if (typeof document === 'undefined') return '';
 
@@ -1782,6 +1784,8 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = '#71717a';
       ctx.fillRect(17, 32, 22, 4);
     }
+  } else if (category === 'hairstyle') {
+    drawHairstyleIcon(ctx, itemId, bodyHex, skinHex);
   } else if (category === 'headgear') {
     // Cabeça base + acessório
     ctx.fillStyle = itemId === 'chicken_head' ? paint('#facc15') : '#d9a982';

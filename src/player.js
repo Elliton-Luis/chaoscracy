@@ -8,9 +8,13 @@ import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_vis
 import { addBackpack, addBandana, addBearBeanie, addCleftChin, addHeadphones, addPoloDetails, addRoundCollar,
   addRoundGlasses, createArm } from './cosmetic_accessories.js';
 import { createLegPivots } from './leg_wear.js';
+import { addHairstyle, updateHairstyle } from './hairstyles.js';
 import { normalizeAppearance, skinInUseHex } from './appearance.js';
 import { paintOutfit, pieceColor } from './piece_colors.js';
 import { addStubble, isStubble } from './stubble.js';
+
+// Acima desta velocidade, o jogador foi teletransportado.
+const HAIR_WARP_SPEED = 30;
 
 const PLATE_VESTS = new Set(['kevlar', 'police_vest', 'army_vest', 'gold_vest']);
 const MASKS_OVER_CHIN = new Set(['ski_mask', 'skull_mask', 'gas_mask', 'chicken_head', 'jason_mask']);
@@ -750,19 +754,14 @@ export class Player {
     // ---- Acessórios de Cabeça & Máscaras ----
     const headId = app.headgear || 'none';
     const headMat = (original) => flatMat(pieceColor(colors, 'headgear', original));
-    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'heisenberg_hat';
-    const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat' || headId === 'bear_beanie';
-
-    if (!hideTopHair) {
-      const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
-      hairTop.position.set(0, 0.15, 0.005);
-      headGroup.add(hairTop);
-    }
-    if (!hideHair) {
-      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.316, 0.18, 0.06), hairMat);
-      hairBack.position.set(0, 0.01, 0.14);
-      headGroup.add(hairBack);
-    }
+    this.hairRig = addHairstyle(headGroup, {
+      hairstyle: app.hairstyle,
+      headId,
+      vestId: app.vest,
+      highCollar: Boolean(outfit.furCollar || outfit.hazmatHood),
+      hairMaterial: hairMat,
+      createMaterial: flatMat,
+    });
 
     if (headId === 'cap') {
       const capMat = headMat(0x1c1917);
@@ -1175,6 +1174,8 @@ export class Player {
     };
 
     this.meshGroup.visible = true;
+    // O corpo caído não brilha, e a animação do cabelo para com ele.
+    if (this.hairRig?.glint) this.hairRig.glint.visible = false;
     if (this.nameTag) this.nameTag.visible = false;
     if (this.spotMarker) this.spotMarker.visible = false;
     if (this.shieldMesh) this.shieldMesh.visible = false;
@@ -1434,6 +1435,12 @@ export class Player {
     if (this.meshGroup && dt > 0) {
       const moved = Math.hypot(this.x - this._prevX, this.z - this._prevZ);
       const speed = moved / dt;
+      // O jogador remoto não recebe "grounded" pela rede: para ele vale "airborne".
+      const offGround = this.isLocal || this.isDummy ? !this.grounded : Boolean(this.airborne);
+      const climbSpeed = Math.abs(this.y - this._prevY) / dt;
+      // Um salto de posição é teletransporte, e não corrida: o cabelo não balança por ele.
+      const warped = Math.max(speed, climbSpeed) > HAIR_WARP_SPEED;
+      this._hairMoving = !warped && (speed > 0.3 || offGround || climbSpeed > 0.3);
       this._prevX = this.x;
       this._prevY = this.y;
       this._prevZ = this.z;
@@ -1473,6 +1480,13 @@ export class Player {
     }
 
     this.syncVisuals(viewerPos);
+    this._updateHair(dt);
+  }
+
+  _updateHair(dt) {
+    if (!this.hairRig) return;
+    const canShine = this.alive && !this.chaosInvisible && !this.cloakInvisible;
+    updateHairstyle(this.hairRig, dt, { moving: Boolean(this._hairMoving), canShine });
   }
 
   syncVisuals(viewerPos = null) {

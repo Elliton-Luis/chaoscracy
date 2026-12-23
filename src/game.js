@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { DEFAULT_UTILITIES, GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
+import { updateHairstyle } from './hairstyles.js';
 import { PracticeBot } from './practice_bot.js';
 import { PracticeChallenges } from './practice_challenges.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
@@ -622,6 +623,15 @@ export class Game {
     const camZ = Math.cos(this._previewPitch) * this._previewDist;
     this._previewCamera.position.set(0, camY, camZ);
     this._previewCamera.lookAt(0, targetY, 0);
+  }
+
+  // O boneco da prévia não anda: o fio balança quando ele gira, e o brilho da careca pisca.
+  _animatePreviewHair(dt) {
+    const mannequin = this._previewPlayer;
+    if (!mannequin?.hairRig) return;
+    const yaw = mannequin.meshGroup.rotation.y;
+    updateHairstyle(mannequin.hairRig, dt, { moving: yaw !== this._previewHairYaw, canShine: true });
+    this._previewHairYaw = yaw;
   }
 
   _updatePreviewMannequin(appearance) {
@@ -3785,6 +3795,7 @@ export class Game {
           this._previewYaw += frameDt * 0.75;
           this._previewPlayer.meshGroup.rotation.y = this._previewYaw;
         }
+        this._animatePreviewHair(frameDt);
         this._previewRenderer.render(this._previewScene, this._previewCamera);
       }
 

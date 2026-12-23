@@ -258,7 +258,8 @@ test('T-16 comp. 4: valor ausente ou desconhecido vale como none e mantém as ou
 
   for (const extra of [{}, { pants: 'saia' }, { pants: '' }, { pants: null }]) {
     const { appearance } = new Player({ id: 'p1', name: 'p1', appearance: { ...saved, ...extra } });
-    const { pants, colors: _colors, ...others } = appearance; // Task 18: `colors` tem teste próprio.
+    // `colors` (task 18) e `hairstyle` (task 20) têm testes próprios.
+    const { pants, colors: _colors, hairstyle: _hairstyle, ...others } = appearance;
 
     assert.equal(JSON.stringify({ ...others, pants }), expected, JSON.stringify(extra));
   }

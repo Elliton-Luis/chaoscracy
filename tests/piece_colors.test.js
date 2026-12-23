@@ -254,7 +254,7 @@ test('T-18 comp. 6: sem cores salvas, tudo é original', async (t) => {
 
 // ---- Comportamentos 7 a 11: fileiras ----
 
-const ROWS_PER_TAB = [['outfit', 'outfit,outfitTrim'], ['pants', 'pants,shoes,pantsTrim'], ['headgear', 'headgear,hair'], ['face', 'face'], ['vest', 'vest'], ['skinTone', 'skin']];
+const ROWS_PER_TAB = [['outfit', 'outfit,outfitTrim'], ['pants', 'pants,shoes,pantsTrim'], ['hairstyle', 'hair'], ['headgear', 'headgear'], ['face', 'face'], ['vest', 'vest'], ['skinTone', 'skin']];
 const LOOK_WITH_PIECES = { ...FULL_LOOK, colors: ORIGINAL };
 
 test('T-18 comp. 7: a fileira fica acima da lista, com nome em title e aria-label, e Cor original marcada', (t) => {
@@ -318,7 +318,7 @@ test('T-18 comp. 11: a fileira de uma peça "Sem..." fica desativada', (t) => {
   const disabledPerRow = () => colorRows(menu).map((row) => row.filter(isDisabled).length).join();
 
   openTab(menu, 'headgear');
-  assert.equal(disabledPerRow(), '21,0', 'sem acessório: só a fileira da peça');
+  assert.equal(disabledPerRow(), '21', 'sem acessório'); // Task 20: a fileira do cabelo tem aba própria.
   openTab(menu, 'face');
   assert.equal(disabledPerRow(), '21', 'rosto limpo');
   openTab(menu, 'vest');
@@ -665,7 +665,7 @@ test('T-18 comp. 16: o ícone da sala de espera usa as cores de cada jogador', (
 });
 
 test('T-18 comp. 7: escolher uma cor pelo teclado mantém o foco no botão da mesma vaga e cor', (t) => {
-  for (const [tab, row, name] of [['outfit', 0, 'Verde claro'], ['pants', 1, 'Azul escuro'], ['headgear', 1, ORIGINAL_NAME]]) {
+  for (const [tab, row, name] of [['outfit', 0, 'Verde claro'], ['pants', 1, 'Azul escuro'], ['hairstyle', 0, ORIGINAL_NAME]]) {
     const menu = mountMenu(t, { profile: { appearance: LOOK_WITH_PIECES } });
     openTab(menu, tab);
     const find = () => colorRows(menu)[row].find((button) => readName(button) === name);

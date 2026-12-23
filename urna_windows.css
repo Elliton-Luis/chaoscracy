@@ -685,6 +685,11 @@ button.rule-vote-card.selected:enabled:hover,
   min-width: 0;
 }
 
+/* São 7 abas: com menos folga, cabem em uma linha */
+#cust-tabs .hub-tab {
+  padding: 0 4px;
+}
+
 .cust-cosmetic-note {
   font-size: 13.5px;
 }
