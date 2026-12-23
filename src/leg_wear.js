@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE } from './config.js';
-import { pieceColor } from './piece_colors.js';
+import { pantsDetailColor, pieceColor } from './piece_colors.js';
 
 const HIP_HEIGHT = 0.78;
 const HIP_OFFSET = 0.12;
@@ -26,6 +26,7 @@ export function createLegPivots({ pantsId, outfit, colors, skinMaterial, createM
     ...piece,
     color: pieceColor(colors, 'pants', piece.color),
     shoeColor: pieceColor(colors, 'shoes', piece.shoeColor),
+    detailColor: pantsDetailColor(colors, piece.detailColor),
   };
   const optional = (color) => (color === undefined ? null : createMaterial(color));
   const materials = {

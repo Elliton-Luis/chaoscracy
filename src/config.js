@@ -72,6 +72,7 @@ export const COSMETICS = {
       pantsColor: 0x3b4d63,
       shoeColor: 0xd6d3d1,
       hairColor: 0x2b2118,
+      chestIsTrim: true,
     },
     comum_casual: {
       id: 'comum_casual',
@@ -84,6 +85,7 @@ export const COSMETICS = {
       pantsColor: 0x5c5346,
       shoeColor: 0x292524,
       hairColor: 0x1c1917,
+      chestIsTrim: true,
     },
     policia: {
       id: 'policia',
@@ -215,10 +217,9 @@ export const COSMETICS = {
       torsoColor: 0xf1f5f9,
       shirtColor: 0xf1f5f9,
       sleeveColor: 0xf1f5f9,
-      pantsColor: 0x31473a,
+      pantsColor: 0x4b5563,
       shoeColor: 0x292524,
       hairColor: 0x2b2118,
-      beltColor: 0x4a3222,
       trimColor: 0x7f1d3a,
     },
     polo_lisa: {
@@ -229,10 +230,9 @@ export const COSMETICS = {
       torsoColor: 0xf1f5f9,
       shirtColor: 0xf1f5f9,
       sleeveColor: 0xf1f5f9,
-      pantsColor: 0x31473a,
+      pantsColor: 0x4b5563,
       shoeColor: 0x292524,
       hairColor: 0x2b2118,
-      beltColor: 0x4a3222,
       trimColor: 0xcdd0d4,
       plainPolo: true,
     },
@@ -244,11 +244,23 @@ export const COSMETICS = {
       torsoColor: 0x7f1d3a,
       shirtColor: 0x7f1d3a,
       sleeveColor: 0x7f1d3a,
-      pantsColor: 0x31473a,
+      pantsColor: 0x4b5563,
       shoeColor: 0x292524,
       hairColor: 0x2b2118,
-      beltColor: 0x4a3222,
       trimColor: 0xeadfc8,
+    },
+    camisa_lisa: {
+      id: 'camisa_lisa',
+      name: 'Camisa Lisa',
+      desc: 'Camiseta de uma cor só, de manga curta',
+      previewColor: '#d4d4d8',
+      torsoColor: 0xd4d4d8,
+      shirtColor: 0xd4d4d8,
+      sleeveColor: 0xd4d4d8,
+      pantsColor: 0x4b5563,
+      shoeColor: 0x292524,
+      hairColor: 0x2b2118,
+      plainTee: true,
     },
   },
   headgears: {
@@ -289,6 +301,9 @@ export const COSMETICS = {
     beard_eyepatch: { id: 'beard_eyepatch', name: 'Barba + Tapa-Olho', desc: 'Combo veterano com tapa-olho' },
     goatee_glasses: { id: 'goatee_glasses', name: 'Cavanhaque + Óculos', desc: 'Estilo Heisenberg: cavanhaque e óculos' },
     round_glasses: { id: 'round_glasses', name: 'Óculos Redondos', desc: 'Armação fina e lentes claras' },
+    stubble_full: { id: 'stubble_full', name: 'Barba por Fazer', desc: 'Sombra no queixo, no bigode e nas laterais' },
+    stubble_goatee: { id: 'stubble_goatee', name: 'Cavanhaque por Fazer', desc: 'Sombra só no bigode e no queixo' },
+    cleft_chin: { id: 'cleft_chin', name: 'Queixo Fendido', desc: 'Covinha no meio do queixo' },
   },
   pants: {
     none: { id: 'none', name: 'Da Roupa', desc: 'Calça e calçado da roupa', previewColor: '#64748b' },
@@ -352,6 +367,7 @@ export const DEFAULT_APPEARANCE = {
   colors: {
     outfit: 'original', pants: 'original', shoes: 'original', headgear: 'original',
     face: 'original', vest: 'original', hair: 'original', skin: 'original',
+    outfitTrim: 'original', pantsTrim: 'original',
   },
 };
 

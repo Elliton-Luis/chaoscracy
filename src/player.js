@@ -5,12 +5,15 @@ import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
 import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
-import { addBackpack, addBandana, addBearBeanie, addHeadphones, addPoloDetails, addRoundGlasses } from './cosmetic_accessories.js';
+import { addBackpack, addBandana, addBearBeanie, addCleftChin, addHeadphones, addPoloDetails, addRoundCollar,
+  addRoundGlasses, createArm } from './cosmetic_accessories.js';
 import { createLegPivots } from './leg_wear.js';
-import { normalizeAppearance } from './appearance.js';
+import { normalizeAppearance, skinInUseHex } from './appearance.js';
 import { paintOutfit, pieceColor } from './piece_colors.js';
+import { addStubble, isStubble } from './stubble.js';
 
 const PLATE_VESTS = new Set(['kevlar', 'police_vest', 'army_vest', 'gold_vest']);
+const MASKS_OVER_CHIN = new Set(['ski_mask', 'skull_mask', 'gas_mask', 'chicken_head', 'jason_mask']);
 
 let cachedPlayerGrainTex = null;
 function getPlayerGrainTexture() {
@@ -448,12 +451,11 @@ export class Player {
     const app = this.appearance || DEFAULT_APPEARANCE;
     const colors = app.colors;
     const outfit = paintOutfit(COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano, colors);
-    const toneCfg = COSMETICS.skinTones[app.skinTone] || COSMETICS.skinTones.medio;
     this.meshGroup = new THREE.Group();
     this.flashMaterials = [];
 
-    const skinColor = outfit.isChicken ? 0xfacc15 : pieceColor(colors, 'skin', toneCfg.color);
-    const skinMat = flatMat(skinColor);
+    const skinHex = skinInUseHex(app);
+    const skinMat = flatMat(skinHex);
     const hairMat = flatMat(pieceColor(colors, 'hair', outfit.hairColor ?? 0x2b2118));
     const torsoMat = flatMat(outfit.torsoColor);
     const shirtMat = flatMat(outfit.shirtColor);
@@ -519,7 +521,9 @@ export class Player {
     // Faixa frontal de camiseta / detalhe do peito
     const chestDetail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.03), shirtMat);
     chestDetail.position.set(0, 1.1, -0.13);
-    this.meshGroup.add(chestDetail);
+    // A camisa lisa é uma peça só: sem painel no peito.
+    if (outfit.plainTee) addRoundCollar(this.meshGroup, torsoMat);
+    else this.meshGroup.add(chestDetail);
 
     // Detalhes específicos da roupa escolhida
     if (outfit.tieColor) {
@@ -697,9 +701,9 @@ export class Player {
     this.leftArmPivot = new THREE.Group();
     this.leftArmPivot.position.set(outfit.isJason ? -0.355 : -0.31, 1.33, 0);
 
-    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(sleeveW, 0.46, outfit.isJason ? 0.185 : 0.16), sleeveMat);
+    const leftSleeve = createArm([sleeveW, 0.46, outfit.isJason ? 0.185 : 0.16], sleeveMat, skinMat,
+      { short: outfit.plainTee });
     leftSleeve.position.y = -0.22;
-    leftSleeve.castShadow = true;
 
     const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), skinMat);
     leftHand.position.y = -0.5;
@@ -710,10 +714,10 @@ export class Player {
     this.remoteWeaponPivot = new THREE.Group();
     this.remoteWeaponPivot.position.set(outfit.isJason ? 0.355 : 0.3, 1.33, 0);
 
-    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(sleeveW, 0.44, outfit.isJason ? 0.175 : 0.15), sleeveMat);
+    const rightSleeve = createArm([sleeveW, 0.44, outfit.isJason ? 0.175 : 0.15], sleeveMat, skinMat,
+      { short: outfit.plainTee });
     rightSleeve.rotation.x = Math.PI / 2 - 0.15;
     rightSleeve.position.set(0, -0.04, -0.2);
-    rightSleeve.castShadow = true;
 
     const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), skinMat);
     rightHand.position.set(0, -0.06, -0.44);
@@ -931,6 +935,14 @@ export class Player {
 
       // A máscara do Jason cobre a armação; só sobrariam pontas das hastes nas laterais.
       if (faceId === 'round_glasses' && headId !== 'jason_mask') addRoundGlasses(headGroup, flatMat, pieceColor(colors, 'face'));
+
+      if (isStubble(faceId)) {
+        addStubble(headGroup, faceId, skinHex, pieceColor(colors, 'face', null));
+      }
+
+      // A gola de pelo do casaco de inverno cobre o queixo.
+      const chinCovered = MASKS_OVER_CHIN.has(headId) || Boolean(outfit.furCollar);
+      if (faceId === 'cleft_chin' && !chinCovered) addCleftChin(headGroup, flatMat, skinHex);
 
       const beardMat = flatMat(pieceColor(colors, 'face', 0x2b1d12));
       if (hasMustache) {

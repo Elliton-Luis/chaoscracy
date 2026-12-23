@@ -3,6 +3,7 @@
 
 const ORIGINAL_COLOR = 'original';
 const PLAIN_TRIM_SHADE = 0.85;
+const PANTS_DETAIL_SHADE = 0.7;
 
 const color = (id, name, hex) => [id, { id, name, hex, color: Number.parseInt(hex.slice(1), 16) }];
 
@@ -29,7 +30,9 @@ export const PIECE_COLORS = Object.fromEntries([
   color('gray_dark', 'Cinza escuro', '#5f646c'),
 ]);
 
-export const COLOR_SLOTS = ['outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin'];
+export const COLOR_SLOTS = [
+  'outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin', 'outfitTrim', 'pantsTrim',
+];
 
 // Os valores vêm da rede e do perfil salvo: só um texto que é chave própria do catálogo vale.
 export function isCatalogKey(catalog, value) {
@@ -56,20 +59,34 @@ export function pieceHex(colors, slot, original) {
   return chosenColor(colors, slot)?.hex ?? original;
 }
 
-export function shadePlainTrim(colorNumber) {
-  const shade = (shift) => Math.round(((colorNumber >> shift) & 0xff) * PLAIN_TRIM_SHADE) << shift;
-  return shade(16) | shade(8) | shade(0);
+function shade(colorNumber, factor) {
+  const channel = (shift) => Math.round(((colorNumber >> shift) & 0xff) * factor) << shift;
+  return channel(16) | channel(8) | channel(0);
 }
 
-// Na polo a faixa do peito é o próprio tecido; nas outras roupas ela é um detalhe e não muda.
+export function hasOutfitTrim(outfit) {
+  return Boolean(outfit.trimColor || outfit.chestIsTrim);
+}
+
+// Na polo a faixa do peito é o próprio tecido; na jaqueta e no moletom o painel do peito é o detalhe.
 export function paintOutfit(outfit, colors) {
   const body = pieceColor(colors, 'outfit', null);
-  if (body === null) return outfit;
-  return {
-    ...outfit,
-    torsoColor: body,
-    sleeveColor: body,
-    shirtColor: outfit.trimColor ? body : outfit.shirtColor,
-    trimColor: outfit.plainPolo ? shadePlainTrim(body) : outfit.trimColor,
-  };
+  const trim = hasOutfitTrim(outfit) ? pieceColor(colors, 'outfitTrim', null) : null;
+  if (body === null && trim === null) return outfit;
+  const torsoColor = body ?? outfit.torsoColor;
+  const painted = { ...outfit, torsoColor, sleeveColor: body ?? outfit.sleeveColor };
+  if (outfit.chestIsTrim) painted.shirtColor = trim ?? outfit.shirtColor;
+  if (outfit.trimColor) {
+    const plainTrim = outfit.plainPolo && body !== null ? shade(body, PLAIN_TRIM_SHADE) : outfit.trimColor;
+    painted.shirtColor = torsoColor;
+    painted.trimColor = trim ?? plainTrim;
+  }
+  return painted;
+}
+
+export function pantsDetailColor(colors, original) {
+  if (original === undefined) return undefined;
+  const cloth = pieceColor(colors, 'pants', null);
+  const fallback = cloth === null ? original : shade(cloth, PANTS_DETAIL_SHADE);
+  return pieceColor(colors, 'pantsTrim', fallback);
 }

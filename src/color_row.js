@@ -1,10 +1,11 @@
 // Fileiras de cores da janela de personagem, acima da lista de peças.
 
-import { PIECE_COLORS } from './piece_colors.js';
+import { COSMETICS } from './config.js';
+import { hasOutfitTrim, PIECE_COLORS } from './piece_colors.js';
 
 const ROWS_BY_TAB = {
-  outfit: [['outfit', 'Roupa']],
-  pants: [['pants', 'Calça'], ['shoes', 'Calçado']],
+  outfit: [['outfit', 'Roupa'], ['outfitTrim', 'Detalhes']],
+  pants: [['pants', 'Calça'], ['pantsTrim', 'Detalhes'], ['shoes', 'Calçado']],
   headgear: [['headgear', 'Peça'], ['hair', 'Cabelo']],
   face: [['face', 'Peça']],
   vest: [['vest', 'Peça']],
@@ -14,9 +15,18 @@ const ROWS_BY_TAB = {
 // Só as peças que têm a opção "Sem..."; a calça "Da Roupa" continua visível e aceita cor.
 const EMPTY_PIECE_SLOTS = new Set(['headgear', 'face', 'vest']);
 
+// Uma fileira sem nada que possa pintar fica desativada.
+function hasNothingToPaint(slot, appearance) {
+  if (slot === 'outfitTrim') return !hasOutfitTrim(COSMETICS.outfits[appearance.outfit]);
+  if (slot === 'pantsTrim') return COSMETICS.pants[appearance.pants].detailColor === undefined;
+  // O queixo fendido é pele, e a pele tem a própria fileira.
+  if (slot === 'face' && appearance.face === 'cleft_chin') return true;
+  return EMPTY_PIECE_SLOTS.has(slot) && appearance[slot] === 'none';
+}
+
 export function renderColorRows(container, tab, appearance) {
   const rows = (ROWS_BY_TAB[tab] ?? []).map(([slot, label]) => {
-    const disabled = EMPTY_PIECE_SLOTS.has(slot) && appearance[slot] === 'none';
+    const disabled = hasNothingToPaint(slot, appearance);
     return createColorRow({ slot, label, disabled, selected: appearance.colors[slot] });
   });
   const focused = document.activeElement;

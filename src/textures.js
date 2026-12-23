@@ -5,18 +5,12 @@
 import * as THREE from 'three';
 import { ODD_WEAPON_ART } from './odd_weapon_art.js';
 import { COSMETICS } from './config.js';
-import { pieceHex, shadePlainTrim } from './piece_colors.js';
+import { pantsDetailColor, paintOutfit, pieceHex } from './piece_colors.js';
+import { mulberry32 } from './seeded_random.js';
+import { isStubble, stubbleColor, stubbleOpacity } from './stubble.js';
+import { cleftShadeHex } from './cosmetic_accessories.js';
 
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 };
 
 export function createCanvas(w, h) {
   const canvas = document.createElement('canvas');
@@ -1617,7 +1611,7 @@ function drawLegWearIcon(ctx, style, colorHex, colors) {
   ctx.fillStyle = '#d9a982';
   ctx.fillRect(17, 9 + length, 7, 34 - length);
   ctx.fillRect(32, 9 + length, 7, 34 - length);
-  ctx.fillStyle = toCssColor(style.detailColor ?? 0x1e293b);
+  ctx.fillStyle = toCssColor(pantsDetailColor(colors, style.detailColor) ?? 0x1e293b);
   for (const mark of LEG_WEAR_ICON_MARKS[style.pattern] ?? [[15, 9, 26, 3]]) ctx.fillRect(...mark);
   ctx.fillStyle = pieceHex(colors, 'shoes', toCssColor(style.shoeColor ?? 0x292524));
   const height = style.footwear === 'flipFlop' ? 3 : style.footwear === 'boot' ? 10 : 6;
@@ -1632,32 +1626,23 @@ function drawBearBeanieIcon(ctx, knitHex) {
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
   };
-  for (const x of [14, 42]) {
-    disc('#b9783f', x, 15, 8);
-    disc('#e3a3a0', x, 15, 4);
-  }
+  for (const x of [14, 42]) disc(knitHex, x, 15, 8);
   ctx.fillStyle = knitHex;
   ctx.fillRect(16, 10, 24, 10);
   ctx.fillRect(13, 24, 4, 9);
   ctx.fillRect(39, 24, 4, 9);
-  ctx.fillStyle = '#b9783f';
-  ctx.fillRect(16, 13, 24, 1);
-  ctx.fillRect(16, 16, 24, 1);
   ctx.fillRect(14, 19, 28, 5);
   ctx.fillRect(14, 33, 2, 9);
   ctx.fillRect(40, 33, 2, 9);
-  disc('#b9783f', 15, 44, 3);
-  disc('#b9783f', 41, 44, 3);
+  disc(knitHex, 15, 44, 3);
+  disc(knitHex, 41, 44, 3);
 }
 
-function drawPoloIcon(ctx, polo, bodyHex) {
+function drawPoloIcon(ctx, polo) {
   ctx.fillStyle = toCssColor(polo.pantsColor);
   ctx.fillRect(18, 36, 9, 14);
   ctx.fillRect(29, 36, 9, 14);
-  const trim = polo.plainPolo
-    ? shadePlainTrim(Number.parseInt(bodyHex.slice(1), 16))
-    : polo.trimColor;
-  ctx.fillStyle = toCssColor(trim);
+  ctx.fillStyle = toCssColor(polo.trimColor);
   ctx.fillRect(20, 12, 6, 5);
   ctx.fillRect(30, 12, 6, 5);
   if (!polo.plainPolo) ctx.fillRect(16, 23, 24, 5);
@@ -1668,14 +1653,57 @@ function drawPoloIcon(ctx, polo, bodyHex) {
   ctx.fillRect(27, 20, 2, 2);
 }
 
+// Na frente, 1 cm da sombra vale 1 pixel; a costeleta encosta na borda do rosto do ícone.
+function drawStubbleIcon(ctx, faceId, shadeHex) {
+  ctx.fillStyle = shadeHex;
+  for (let row = 12; row < 42; row += 1) {
+    for (let column = 14; column < 42; column += 1) {
+      const offset = column + 0.5 - 28;
+      const y = 26 - row - 0.5;
+      const onSideburn = y > -2 && Math.abs(offset) > 8;
+      const opacity = stubbleOpacity(faceId, onSideburn ? offset + Math.sign(offset) * 18 : offset, y);
+      if (opacity === 0) continue;
+      ctx.globalAlpha = opacity;
+      ctx.fillRect(column, row, 1, 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Queixo saliente: uma sombra embaixo dele e o sulco no meio.
+function drawCleftChinIcon(ctx, skinHex) {
+  ctx.fillStyle = cleftShadeHex(skinHex);
+  ctx.fillRect(20, 40, 16, 2);
+  ctx.fillRect(27, 33, 2, 7);
+}
+
+function drawPlainTeeIcon(ctx, tee, skinHex) {
+  ctx.fillStyle = toCssColor(tee.pantsColor);
+  ctx.fillRect(18, 36, 9, 14);
+  ctx.fillRect(29, 36, 9, 14);
+  ctx.fillStyle = skinHex;
+  ctx.fillRect(9, 23, 6, 9);
+  ctx.fillRect(41, 23, 6, 9);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(22, 12, 2, 3);
+  ctx.fillRect(24, 15, 8, 2);
+  ctx.fillRect(32, 12, 2, 3);
+}
+
 const _cosmeticIconCache = new Map();
 
-export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b', background = '#11161d', colors = null) {
+export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b', background = '#11161d', colors = null,
+  skinHex = '#d9a982') {
   const slot = category === 'skinTone' ? 'skin' : category;
   const paint = (original) => pieceHex(colors, slot, original);
   const bodyHex = paint(colorHex);
   const shoeHex = category === 'pants' ? pieceHex(colors, 'shoes', '') : '';
-  const key = `${category}:${itemId}:${background}:${bodyHex}:${paint('')}:${shoeHex}`;
+  // Só a manga curta mostra o braço: nos outros ícones a pele não entra na chave.
+  const armHex = category === 'outfit' && COSMETICS.outfits[itemId]?.plainTee ? skinHex : '';
+  const trimHex = category === 'outfit' || category === 'pants'
+    ? pieceHex(colors, `${category}Trim`, '')
+    : '';
+  const key = `${category}:${itemId}:${background}:${bodyHex}:${paint('')}:${shoeHex}:${trimHex}:${colorHex}:${armHex}`;
   if (_cosmeticIconCache.has(key)) return _cosmeticIconCache.get(key);
   if (typeof document === 'undefined') return '';
 
@@ -1694,9 +1722,15 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(18, 36, 9, 14);
     ctx.fillRect(29, 36, 9, 14);
-    const polo = COSMETICS.outfits[itemId]?.trimColor ? COSMETICS.outfits[itemId] : null;
-    if (polo) {
-      drawPoloIcon(ctx, polo, bodyHex);
+    const outfit = COSMETICS.outfits[itemId] ? paintOutfit(COSMETICS.outfits[itemId], colors) : null;
+    if (outfit?.trimColor) {
+      drawPoloIcon(ctx, outfit);
+    } else if (outfit?.plainTee) {
+      drawPlainTeeIcon(ctx, outfit, skinHex);
+    } else if (outfit?.chestIsTrim && pieceHex(colors, 'outfitTrim', '')) {
+      // Só com cor escolhida: com a original, o ícone da jaqueta e do moletom não muda.
+      ctx.fillStyle = toCssColor(outfit.shirtColor);
+      ctx.fillRect(24, 12, 8, 22);
     } else if (itemId === 'terno') {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(24, 12, 8, 16);
@@ -1904,8 +1938,8 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
   } else if (category === 'pants') {
     if (COSMETICS.pants[itemId]) drawLegWearIcon(ctx, COSMETICS.pants[itemId], bodyHex, colors);
   } else if (category === 'face') {
-    // Rosto base + barba / óculos / tapa-olho
-    ctx.fillStyle = '#d9a982';
+    // Rosto base + barba / óculos / tapa-olho; nas peças de pele, colorHex é a pele em uso.
+    ctx.fillStyle = isStubble(itemId) || itemId === 'cleft_chin' ? colorHex : '#d9a982';
     ctx.fillRect(14, 12, 28, 30);
     ctx.fillStyle = '#111827';
     ctx.fillRect(19, 22, 4, 4);
@@ -1932,6 +1966,8 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = patchHex;
       ctx.fillRect(16, 20, 10, 9);
     }
+    if (isStubble(itemId)) drawStubbleIcon(ctx, itemId, paint(stubbleColor(colorHex)));
+    if (itemId === 'cleft_chin') drawCleftChinIcon(ctx, colorHex);
     if (itemId === 'mustache') {
       ctx.fillStyle = paint('#2b1d12');
       ctx.fillRect(20, 31, 16, 4);

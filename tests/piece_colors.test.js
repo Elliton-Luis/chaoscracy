@@ -45,7 +45,7 @@ const PALETTE = [
   ['black_light', 0x3a3a40, 'Preto claro'], ['black_dark', 0x1c1c21, 'Preto escuro'],
   ['gray_light', 0xb4b8be, 'Cinza claro'], ['gray_dark', 0x5f646c, 'Cinza escuro'],
 ];
-const SLOTS = ['outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin'];
+const SLOTS = ['outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin', 'outfitTrim', 'pantsTrim'];
 const ORIGINAL = Object.fromEntries(SLOTS.map((slot) => [slot, 'original']));
 const ORIGINAL_NAME = 'Cor original';
 const SWATCH_NAMES = [ORIGINAL_NAME, ...PALETTE.map(([, , name]) => name)];
@@ -53,6 +53,7 @@ const PURPLE = 0xb07ce8;
 const EVERY_SLOT = {
   outfit: 'purple_light', pants: 'green_light', shoes: 'orange_light', headgear: 'blue_light',
   face: 'pink_light', vest: 'yellow_light', hair: 'red_light', skin: 'gray_dark',
+  outfitTrim: 'white_dark', pantsTrim: 'black_light',
 };
 const FULL_LOOK = { outfit: 'terno', headgear: 'cap', vest: 'kevlar', face: 'beard_short', skinTone: 'ebano', pants: 'jeans_azul' };
 const FLASH = 0xff2a2a;
@@ -214,7 +215,7 @@ test('T-18 comp. 4: a paleta tem as 20 cores na ordem, com id, tom e nome', asyn
 
 // ---- Comportamentos 5 e 6: escolha e padrão ----
 
-test('T-18 comp. 5: as vagas de cor são as oito do contrato', async () => {
+test('T-18 comp. 5: as vagas de cor são as do contrato (dez com a task 22)', async () => {
   const { COLOR_SLOTS } = await loadColors();
 
   const slots = Array.isArray(COLOR_SLOTS) ? COLOR_SLOTS : Object.keys(COLOR_SLOTS);
@@ -253,7 +254,7 @@ test('T-18 comp. 6: sem cores salvas, tudo é original', async (t) => {
 
 // ---- Comportamentos 7 a 11: fileiras ----
 
-const ROWS_PER_TAB = [['outfit', 'outfit'], ['pants', 'pants,shoes'], ['headgear', 'headgear,hair'], ['face', 'face'], ['vest', 'vest'], ['skinTone', 'skin']];
+const ROWS_PER_TAB = [['outfit', 'outfit,outfitTrim'], ['pants', 'pants,shoes,pantsTrim'], ['headgear', 'headgear,hair'], ['face', 'face'], ['vest', 'vest'], ['skinTone', 'skin']];
 const LOOK_WITH_PIECES = { ...FULL_LOOK, colors: ORIGINAL };
 
 test('T-18 comp. 7: a fileira fica acima da lista, com nome em title e aria-label, e Cor original marcada', (t) => {
@@ -272,21 +273,24 @@ test('T-18 comp. 7: a fileira fica acima da lista, com nome em title e aria-labe
 
 test('T-18 comp. 7 a 10: cada fileira de cada aba muda só a cor da sua vaga', (t) => {
   for (const [tab, slots] of ROWS_PER_TAB) {
-    const menu = mountMenu(t, { profile: { appearance: LOOK_WITH_PIECES } });
+    // Task 22: com o terno a fileira "Detalhes" fica desativada; a polo deixa as duas ativas.
+    const menu = mountMenu(t, { profile: { appearance: { ...LOOK_WITH_PIECES, outfit: 'polo_branca' } } });
     openTab(menu, tab);
     assert.equal(colorRows(menu).length, slots.split(',').length, `${tab}: número de fileiras`);
 
-    slots.split(',').forEach((slot, row) => {
+    const reached = slots.split(',').map((_, row) => {
       const before = { ...menu.ui.selectedAppearance.colors };
       pickColor(menu, row, 'Vermelho escuro');
 
       const after = menu.ui.selectedAppearance.colors;
       const changed = SLOTS.filter((key) => after[key] !== before[key]);
 
-      assert.equal(changed.join(), slot, `${tab} fileira ${row}`);
-      assert.equal(after[slot], 'red_dark', slot);
-      assert.equal(chosenNames(colorRows(menu)[row]), 'Vermelho escuro', `${slot}: aria-pressed`);
+      assert.equal(changed.length, 1, `${tab} fileira ${row}`);
+      assert.equal(after[changed[0]], 'red_dark', changed[0]);
+      assert.equal(chosenNames(colorRows(menu)[row]), 'Vermelho escuro', `${changed[0]}: aria-pressed`);
+      return changed[0];
     });
+    assert.equal(reached.sort().join(), slots.split(',').sort().join(), tab);
   }
 });
 
@@ -296,8 +300,8 @@ test('T-18 comp. 8: com "Da Roupa" as fileiras de calça e calçado continuam at
 
   const rows = colorRows(menu);
 
-  assert.equal(rows.length, 2);
-  assert.equal(rows.flat().filter(isDisabled).length, 0);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.map((row) => row.filter(isDisabled).length).sort((a, b) => a - b).join(), '0,0,21', 'só "Detalhes"');
 });
 
 test('T-18 comp. 10: a aba Pele mantém os 10 tons', (t) => {
@@ -377,7 +381,8 @@ test('T-18 comp. 12: o ícone da peça escolhida muda com a cor e volta com Cor 
 // ---- Comportamento 13: cor da roupa ----
 
 test('T-18 comp. 13: a cor da roupa muda o tronco e as mangas de toda roupa', () => {
-  for (const outfit of Object.keys(COSMETICS.outfits)) {
+  // Task 22: a camisa lisa tem manga curta; o teste dela está em neutral_wear.test.js.
+  for (const outfit of Object.keys(COSMETICS.outfits).filter((id) => id !== 'camisa_lisa')) {
     const meshes = meshesOf(colored({ outfit }, { outfit: 'purple_light' }));
     const sleeveCount = meshes.filter((m) => m.color === PURPLE && (m.height === 0.46 || m.height === 0.44)).length;
 
@@ -404,11 +409,8 @@ test('T-18 decisão: a cor muda o corpo e os detalhes ficam com a cor original',
     [{ outfit: 'polo_bordo' }, 'outfit', CREAM],
     [{ outfit: 'terno' }, 'outfit', 0xdc2626],
     [{ outfit: 'policia' }, 'outfit', 0xfacc15],
-    [{ pants: 'jeans_azul' }, 'pants', 0x2c4a74],
     [{ pants: 'jeans_azul' }, 'pants', 0x09090b],
-    [{ pants: 'bermuda_florida' }, 'pants', 0xfff1d6],
     [{ pants: 'jeans_azul' }, 'shoes', 0x09090b],
-    [{ headgear: 'bear_beanie' }, 'headgear', 0xe3a3a0],
     [{ face: 'round_glasses' }, 'face', 0xbae6fd],
     [{ vest: 'police_vest' }, 'vest', 0x38bdf8],
   ];
@@ -628,7 +630,8 @@ test('T-18 comp. 17: campo malformado no perfil salvo vale o padrão, sem erro',
 // ---- Revisão: peito, lista online, sala de espera e teclado ----
 
 test('T-18 comp. 13: fora das polos o painel do peito fica na cor original', () => {
-  const outfits = Object.values(COSMETICS.outfits).filter((outfit) => !outfit.id.startsWith('polo_'));
+  // Task 22: na camisa lisa o peito é o próprio tecido.
+  const outfits = Object.values(COSMETICS.outfits).filter((outfit) => !outfit.id.startsWith('polo_') && outfit.id !== 'camisa_lisa');
   assert.equal(outfits.some((outfit) => outfit.id === 'terno'), true);
 
   for (const { id, shirtColor } of outfits) {
@@ -722,7 +725,7 @@ const BEFORE = {
   'outfit.terno': '9d376b7d5e2a 2de670aa43e9', 'outfit.frango': 'e790402eb0ae 05730e702920',
   'outfit.casaco_inverno': '8f415783cd57 18e83a61583f', 'outfit.tatico_swat': '7dab15da7a76 22bc3360c7ad',
   'outfit.jason': 'b36bdce9c5f5 1f42d360e1be', 'outfit.breaking_bad': 'c81c571861b7 6c1dfcd4e949',
-  'outfit.t800': '8211ec0baec1 7d4ff4ee6d95', 'outfit.polo_branca': 'ff0c50c302ee 23a529b2191d',
+  'outfit.t800': '8211ec0baec1 7d4ff4ee6d95', 'outfit.polo_branca': 'ff0c50c302ee 0e11ca7fbf05',
   'pants.none': '4e6d103661ec a54475fb411b', 'pants.jeans_azul': 'f043d50de2f7 49d9e2e965fc',
   'pants.jeans_rasgado': '015ebdd05d5b 9cd94572d005', 'pants.cargo_grafite': '5cf30abc16a9 335e141f47dd',
   'pants.xadrez': '7e670f147c1f 6d3e2fec4d9e', 'pants.short_esportivo': 'a44bda4b2d89 20274cfd270f',
@@ -734,7 +737,7 @@ const BEFORE = {
   'headgear.top_hat': '5d3543056d71 f55cb756b8a9', 'headgear.jason_mask': '2a69f6dbb2cf e0b38660c152',
   'headgear.heisenberg_hat': '6c7282718e12 305719dcf571', 'headgear.t800_head': '9664f5358e68 ae388f9f2a07',
   'headgear.headphones': '34a73f034683 0a63b8d9c23b', 'headgear.bandana': 'a42d5e594d65 b4d824387649',
-  'headgear.bear_beanie': 'f657488d0670 8f9a0291269a',
+  'headgear.bear_beanie': 'f657488d0670 a2bf95710c98',
   'vest.none': '4e6d103661ec 25b85dc59429', 'vest.kevlar': '614ff314ab27 0dfff3364b4a',
   'vest.police_vest': '4a30202e4afa 788f04efa70d', 'vest.army_vest': 'fd19d723d7a2 5509c8fff9a0',
   'vest.trench_coat': 'c5e5a2e1a1fd 911d593db13c', 'vest.gold_vest': 'ac1049535692 960f39002f8e',
@@ -749,10 +752,10 @@ const BEFORE = {
 
 // Task 14, 16 e 17, ainda sem commit: [total de malhas, malhas próprias "cor x y z largura altura fundo"].
 const UNCOMMITTED_BEFORE = {
-  'outfit.polo_branca': [28, [
-    '31473a -0.12 0.46 0 0.18 0.64 0.2;292524 -0.12 0.07 -0.03 0.19 0.14 0.27;31473a 0.12 0.46 0 0.18 0.64 0.2',
+  'outfit.polo_branca': [27, [
+    '4b5563 -0.12 0.46 0 0.18 0.64 0.2;292524 -0.12 0.07 -0.03 0.19 0.14 0.27;4b5563 0.12 0.46 0 0.18 0.64 0.2',
     '292524 0.12 0.07 -0.03 0.19 0.14 0.27;f1f5f9 0 1.09 0 0.46 0.62 0.26;f1f5f9 0 1.1 -0.13 0.16 0.52 0.03',
-    '4a3222 0 0.835 0 0.49 0.075 0.305;f1f5f9 -0.31 1.11 0 0.14 0.46 0.16;7f1d3a -0.31 0.905 0 0.152 0.05 0.172',
+    'f1f5f9 -0.31 1.11 0 0.14 0.46 0.16;7f1d3a -0.31 0.905 0 0.152 0.05 0.172',
     'f1f5f9 0.3 1.29 -0.2 0.14 0.214 0.457;7f1d3a 0.3 1.262 -0.388 0.152 0.168 0.074;7f1d3a 0 1.18 0 0.475 0.07 0.3',
     '7f1d3a 0 1.415 0.12 0.3 0.05 0.04;7f1d3a -0.068 1.385 -0.15 0.122 0.089 0.03;7f1d3a 0.068 1.385 -0.15 0.122 0.089 0.03',
     '3f3f46 0 1.325 -0.152 0.025 0.025 0.015;3f3f46 0 1.26 -0.152 0.025 0.025 0.015',
@@ -817,11 +820,11 @@ const UNCOMMITTED_BEFORE = {
     '14b8a6 0.035 1.58 0.195 0.077 0.136 0.02',
   ].join(';')],
   'headgear.bear_beanie': [33, [
-    'b9783f 0 1.688 0 0.35 0.055 0.35;eadfc8 0 1.76 0 0.33 0.09 0.33;eadfc8 0 1.823 0 0.27 0.035 0.27',
-    'b9783f 0 1.74 0 0.336 0.012 0.336;b9783f 0 1.777 0 0.336 0.012 0.336;b9783f -0.18 1.795 0 0.144 0.144 0.05',
-    'e3a3a0 -0.188 1.798 0 0.076 0.076 0.058;b9783f 0.18 1.795 0 0.144 0.144 0.05;e3a3a0 0.188 1.798 0 0.076 0.076 0.058',
-    'eadfc8 -0.164 1.615 0.05 0.022 0.1 0.11;b9783f -0.164 1.515 0.05 0.014 0.105 0.014;b9783f -0.164 1.45 0.05 0.052 0.052 0.052',
-    'eadfc8 0.164 1.615 0.05 0.022 0.1 0.11;b9783f 0.164 1.515 0.05 0.014 0.105 0.014;b9783f 0.164 1.45 0.05 0.052 0.052 0.052',
+    'eadfc8 0 1.688 0 0.35 0.055 0.35;eadfc8 0 1.76 0 0.33 0.09 0.33;eadfc8 0 1.823 0 0.27 0.035 0.27',
+    'eadfc8 0 1.74 0 0.336 0.012 0.336;eadfc8 0 1.777 0 0.336 0.012 0.336;eadfc8 -0.18 1.795 0 0.144 0.144 0.05',
+    'eadfc8 -0.188 1.798 0 0.076 0.076 0.058;eadfc8 0.18 1.795 0 0.144 0.144 0.05;eadfc8 0.188 1.798 0 0.076 0.076 0.058',
+    'eadfc8 -0.164 1.615 0.05 0.022 0.1 0.11;eadfc8 -0.164 1.515 0.05 0.014 0.105 0.014;eadfc8 -0.164 1.45 0.05 0.052 0.052 0.052',
+    'eadfc8 0.164 1.615 0.05 0.022 0.1 0.11;eadfc8 0.164 1.515 0.05 0.014 0.105 0.014;eadfc8 0.164 1.45 0.05 0.052 0.052 0.052',
   ].join(';')],
   'vest.backpack': [25, [
     '475569 0 1.12 0.225 0.36 0.44 0.16;1e293b 0 1.02 0.325 0.27 0.17 0.05;1e293b -0.15 1.17 -0.166 0.06 0.48 0.025',

@@ -15,7 +15,7 @@ import { describeTeamResult, groupByTeam, localTeamOf } from './team_view.js';
 import { appendLobbyTeams, appendTeamTable, paintTeamText, readTeamChoice, renderHudTeamScore, renderTeamMenu,
   savedTeamChoice } from './team_screens.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
-import { normalizeAppearance } from './appearance.js';
+import { normalizeAppearance, skinInUseHex } from './appearance.js';
 import { renderColorRows } from './color_row.js';
 import { pieceHex } from './piece_colors.js';
 
@@ -555,7 +555,7 @@ export class UI {
     this.el.menuSelectedOutfitDesc.textContent = extras.length > 0 ? extras.join(' · ') : 'Visual padrão';
     if (this.el.menuSelectedOutfitImg) {
       this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent',
-        this.selectedAppearance.colors);
+        this.selectedAppearance.colors, skinInUseHex(this.selectedAppearance));
     }
   }
 
@@ -573,6 +573,9 @@ export class UI {
     const items = Object.values(COSMETICS[mapKey] || {});
     if (this.el.custColors) renderColorRows(this.el.custColors, tab, this.selectedAppearance);
 
+    // Os ícones do rosto recebem a pele em uso, para a barba por fazer.
+    const faceSkinHex = tab === 'face' ? skinInUseHex(this.selectedAppearance) : null;
+
     for (const item of items) {
       const active = this.selectedAppearance[tab] === item.id;
       const btn = document.createElement('button');
@@ -580,8 +583,9 @@ export class UI {
       btn.className = `cust-card${active ? ' selected' : ''}`;
       btn.dataset.custValue = item.id;
 
-      const iconUrl = createCosmeticIconDataURL(tab, item.id, item.previewColor || item.hex || '#64748b',
-        'transparent', active ? this.selectedAppearance.colors : null);
+      const iconUrl = createCosmeticIconDataURL(tab, item.id, faceSkinHex || item.previewColor || item.hex || '#64748b',
+        'transparent', active ? this.selectedAppearance.colors : null,
+        skinInUseHex({ ...this.selectedAppearance, outfit: tab === 'outfit' ? item.id : this.selectedAppearance.outfit }));
       if (iconUrl) {
         const img = document.createElement('img');
         img.className = 'cust-icon';
@@ -1450,7 +1454,7 @@ export class UI {
 
     const icon = document.createElement('img');
     icon.className = 'lobby-player-icon';
-    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent', app.colors);
+    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent', app.colors, skinInUseHex(app));
     icon.alt = p.name;
 
     const name = document.createElement('strong');
@@ -2222,7 +2226,7 @@ export class UI {
     const outfit = COSMETICS.outfits[app.outfit];
     const img = document.createElement('img');
     img.className = 'kill-join-icon';
-    img.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, undefined, app.colors);
+    img.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, undefined, app.colors, skinInUseHex(app));
     img.alt = playerName;
 
     const strong = document.createElement('strong');
@@ -2357,7 +2361,6 @@ export class UI {
     for (const p of list) {
       const app = p.appearance || DEFAULT_APPEARANCE;
       const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
-      const tone = COSMETICS.skinTones[app.skinTone] || COSMETICS.skinTones.medio;
       const toHex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
       const headId = app.headgear || 'none';
       const headHex = (original) => pieceHex(app.colors, 'headgear', original);
@@ -2370,9 +2373,7 @@ export class UI {
               ? headHex('#94a3b8')
               : headId === 'chicken_head'
                 ? headHex('#facc15')
-                : outfit.isChicken
-                  ? '#facc15'
-                  : pieceHex(app.colors, 'skin', tone.hex);
+                : skinInUseHex(app);
       const topHex =
         headId === 'chicken_head' || headId === 'jason_mask' || headId === 't800_head'
           ? '#dc2626'

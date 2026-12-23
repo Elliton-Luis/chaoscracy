@@ -20,7 +20,8 @@ const NEW_PIECES = [
 const FULL_LOOK = { outfit: 'polo_branca', headgear: 'headphones', vest: 'backpack', face: 'round_glasses', skinTone: 'medio' };
 // Task 16: a aparência ganhou `pants`. A comparação ignora só a ordem dos campos.
 // Task 18: a aparência ganhou `colors`, com tudo em `original`.
-const COLOR_SLOTS = ['outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin'];
+// Task 22: duas vagas de detalhe.
+const COLOR_SLOTS = ['outfit', 'pants', 'shoes', 'headgear', 'face', 'vest', 'hair', 'skin', 'outfitTrim', 'pantsTrim'];
 const SAVED_LOOK = { ...FULL_LOOK, pants: 'none', colors: Object.fromEntries(COLOR_SLOTS.map((slot) => [slot, 'original'])) };
 const serializeLook = (look) => JSON.stringify(Object.entries(look).sort());
 const WHITE = 0xf1f5f9;
@@ -103,9 +104,8 @@ test('T-14 comp. 1: a polo tem a descrição e as cores do contrato', () => {
   assert.equal(polo.desc, 'Polo com gola e listra bordô');
   assert.equal(polo.torsoColor, WHITE);
   assert.equal(polo.sleeveColor, WHITE);
-  assert.equal(polo.pantsColor, 0x31473a);
+  assert.equal(polo.pantsColor, 0x4b5563); // Task 22: cinza neutro.
   assert.equal(polo.shoeColor, 0x292524);
-  assert.equal(polo.beltColor, 0x4a3222);
 });
 
 test('T-14 comp. 4: a descrição da mochila termina em "Puramente estético"', () => {
@@ -114,14 +114,14 @@ test('T-14 comp. 4: a descrição da mochila termina em "Puramente estético"', 
 
 // ---- Comportamentos 1 a 5: malhas ----
 
-test('T-14 comp. 1: a polo tem corpo e mangas brancos, calça, tênis e cinto', () => {
+test('T-14 comp. 1: a polo tem corpo e mangas brancos, calça e tênis, sem cinto', () => {
   const meshes = describeMeshes(build({ outfit: 'polo_branca' }).meshGroup);
   const count = (color) => meshes.filter((m) => m.color === color).length;
 
   assert.ok(count(WHITE) >= 3, 'tronco e duas mangas');
-  assert.ok(count(0x31473a) >= 2, 'duas pernas');
+  assert.ok(count(0x4b5563) >= 2, 'duas pernas');
   assert.ok(count(0x292524) >= 2, 'dois tênis');
-  assert.ok(count(0x4a3222) >= 1, 'cinto');
+  assert.equal(count(0x4a3222), 0, 'sem cinto');
 });
 
 test('T-14 comp. 1: a polo tem gola, dois punhos e listra no peito em bordô', () => {
@@ -362,8 +362,6 @@ test('T-14 correção: os óculos redondos não aparecem com a máscara do Jason
 // Medidas do personagem: cabeça de y 1,41 a 1,73, olhos em 1,59, rosto em z -0,15 e nuca em z 0,15.
 
 const CREAM = 0xeadfc8;
-const CARAMEL = 0xb9783f;
-const PINK = 0xe3a3a0;
 const beanie = () => difference({ headgear: 'bear_beanie' }).added;
 const bottom = (mesh) => mesh.y - mesh.height / 2;
 const isRound = (mesh) => /^(Sphere|Cylinder|Circle)/.test(mesh.key);
@@ -385,9 +383,9 @@ test('T-17 comp. 2: o gorro deixa o rosto, a nuca e o pescoço à mostra', () =>
   assert.equal(overMiddle.length, 0);
 });
 
-test('T-17 comp. 3: o gorro tem corpo creme, barra caramelo e duas linhas de tricô', () => {
+test('T-17 comp. 3: o gorro tem corpo, barra dobrada e duas linhas de tricô', () => {
   const around = beanie().filter((m) => m.width >= 0.25 && m.depth >= 0.25);
-  const brim = around.filter((m) => m.color === CARAMEL && m.height >= 0.035 && m.y > 1.6 && m.y < 1.75);
+  const brim = around.filter((m) => m.color === CREAM && m.height >= 0.035 && m.y > 1.6 && m.y < 1.75);
   const lines = around.filter((m) => m.height < 0.035);
 
   assert.ok(around.some((m) => m.color === CREAM && m.top > 1.75), 'corpo sobre a cabeça');
@@ -395,26 +393,26 @@ test('T-17 comp. 3: o gorro tem corpo creme, barra caramelo e duas linhas de tri
   assert.equal(lines.length, 2, 'linhas de tricô');
 });
 
-test('T-17 comp. 4: as orelhas são redondas, caramelo e rosa, nos lados do alto', () => {
+test('T-17 comp. 4: as orelhas são redondas, com centro, nos lados do alto', () => {
   const meshes = beanie();
-  const domeTop = Math.max(...meshes.filter((m) => m.color === CREAM).map((m) => m.top));
+  const domeTop = Math.max(...meshes.filter((m) => m.width >= 0.25).map((m) => m.top));
 
   for (const [label, side] of SIDES) {
     const ear = meshes.filter((m) => m.x * side > 0.1 && m.y > 1.66 && isRound(m));
-    const outer = ear.filter((m) => m.color === CARAMEL && m.height >= 0.08 && m.y < domeTop);
+    const outer = ear.filter((m) => m.height >= 0.08 && m.y < domeTop);
 
-    assert.ok(outer.length >= 1, `ouvido ${label}: parte caramelo`);
-    assert.ok(ear.some((m) => m.color === PINK), `ouvido ${label}: centro rosa`);
+    assert.ok(outer.length >= 1, `ouvido ${label}: parte de fora`);
+    assert.ok(ear.some((m) => m.height < 0.08), `ouvido ${label}: centro`);
   }
 });
 
-test('T-17 comp. 5: cada lado tem aba creme, cordão caramelo e pompom na ponta', () => {
+test('T-17 comp. 5: cada lado tem aba, cordão e pompom na ponta', () => {
   const meshes = beanie();
 
   for (const [label, side] of SIDES) {
     const here = meshes.filter((m) => m.x * side > 0.1);
     const flap = here.find((m) => m.color === CREAM && bottom(m) < 1.6 && bottom(m) > 1.41);
-    const cord = here.find((m) => m.color === CARAMEL && m.y < 1.55 && m.height > m.width * 2);
+    const cord = here.find((m) => m.color === CREAM && m.y < 1.55 && m.height > m.width * 2);
     const tip = [...here].sort((a, b) => bottom(a) - bottom(b))[0];
 
     assert.ok(flap, `${label}: aba`);

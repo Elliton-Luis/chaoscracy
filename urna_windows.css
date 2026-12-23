@@ -750,6 +750,39 @@ button.rule-vote-card.selected:enabled:hover,
   cursor: not-allowed;
 }
 
+/* Fora do toque, cada fileira cabe em uma linha e os quadradinhos ficam alinhados */
+@media (min-width: 701px) {
+  .color-row {
+    gap: 4px;
+  }
+
+  .color-row-label {
+    width: 62px;
+  }
+
+  .color-original,
+  .color-swatch {
+    height: 19px;
+  }
+
+  .color-original {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  .color-swatch {
+    width: 19px;
+  }
+
+  /* O contorno cabe na folga e não cobre a cor vizinha */
+  .color-swatch[aria-pressed="true"],
+  .color-original:focus-visible,
+  .color-swatch:focus-visible {
+    outline-width: 2px;
+    outline-offset: 1px;
+  }
+}
+
 .cust-grid {
   flex: 1;
   display: grid;
