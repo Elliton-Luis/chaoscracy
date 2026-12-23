@@ -8,6 +8,17 @@
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./menu.css" />
   <link rel="stylesheet" href="./urna_windows.css" />
+  <!-- Roda antes da primeira pintura: quem chega por convite não vê o menu piscar -->
+  <script>
+    if (/[?&](room|sala)=[^&]/.test(location.search)) {
+      const root = document.documentElement;
+      root.classList.add('has-invite-link');
+      // Se o jogo não iniciar (módulo ou WebGL), o menu tem de aparecer.
+      addEventListener('error', (event) => {
+        if (event.target === window || event.target.tagName === 'SCRIPT') root.classList.remove('has-invite-link');
+      }, true);
+    }
+  </script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -323,10 +334,15 @@
     <div class="urna-body urna-window">
       <div class="urna-window-top">
         <div>
-          <h2>Personagem</h2>
+          <h2 class="menu-only">Personagem</h2>
+          <h2 class="invite-only">Você foi convidado!</h2>
           <p class="urna-window-note">Suas escolhas são salvas automaticamente</p>
         </div>
-        
+        <div class="urna-display invite-only" role="group" aria-label="Código da sala"><strong id="invite-room-code"></strong></div>
+      </div>
+      <div class="urna-field invite-only invite-name-field">
+        <label for="invite-name">Seu nome</label>
+        <input id="invite-name" type="text" maxlength="16" placeholder="Jogador" />
       </div>
       <div class="urna-screen cust-screen">
         <div class="cust-preview">
@@ -355,9 +371,12 @@
           <div id="cust-grid" class="cust-grid"></div>
         </div>
       </div>
+      <p id="invite-status" class="status-text invite-only" role="status"></p>
       <div class="urna-window-keys">
-        <button type="button" id="btn-cancel-customize" class="urna-key urna-key-orange"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Cancelar</span></button>
-        <button type="button" id="btn-close-customize" class="urna-key urna-key-green"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Salvar</span></button>
+        <button type="button" id="btn-cancel-customize" class="urna-key urna-key-orange menu-only"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Cancelar</span></button>
+        <button type="button" id="btn-close-customize" class="urna-key urna-key-green menu-only"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Salvar</span></button>
+        <button type="button" id="btn-invite-menu" class="urna-key urna-key-white invite-only"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#back" /></svg><span>Ir para o menu</span></button>
+        <button type="button" id="btn-invite-join" class="urna-key urna-key-green invite-only"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#confirm" /></svg><span>Entrar na sala</span></button>
       </div>
     </div>
   </div>

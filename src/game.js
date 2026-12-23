@@ -22,6 +22,7 @@ import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
 import { InputManager } from './input.js';
 import { AudioEngine } from './audio.js';
 import { UI } from './ui.js';
+import { InviteEntry } from './invite_entry.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
@@ -166,6 +167,7 @@ export class Game {
     this.input = new InputManager(this.renderer.domElement);
     this.audio = new AudioEngine();
     this.ui = new UI();
+    this.invite = new InviteEntry({ ui: this.ui, location: window.location, history: window.history });
     this.net = new PeerNetwork();
     this.interpolator = new StateInterpolator();
     this.syncScheduler = new SyncScheduler();
@@ -254,6 +256,7 @@ export class Game {
 
     this._setupBindings();
     this._positionMenuCamera();
+    this.invite.open();
     this._startLoop();
   }
 
@@ -565,7 +568,7 @@ export class Game {
     const stageEl = document.getElementById('cust-preview-stage');
     if (!stageEl) return;
     const w = Math.max(200, stageEl.clientWidth);
-    const h = Math.max(260, stageEl.clientHeight);
+    const h = Math.max(100, stageEl.clientHeight);
     this._previewRenderer.setSize(w, h, false);
     this._previewCamera.aspect = w / h;
     this._previewCamera.updateProjectionMatrix();
@@ -741,7 +744,6 @@ export class Game {
   }
 
   async _joinRoom({ name, skinId, appearance, weaponId, code }) {
-    this._setCustomizePreview(false);
     this._isTestMode = false;
     if (!code) {
       this.ui.setMenuBusy(false, 'Digite o código da sala.', true);
@@ -776,6 +778,8 @@ export class Game {
         spawnIndex: 1,
       });
       this.ui.setMenuBusy(false, '');
+      // Só aqui: se a entrada falhar, a janela de convite continua com a prévia ligada.
+      this._setCustomizePreview(false);
       this.ui.showLobby(roomCode, false, this._roomMode);
       this._showLobbyPlayers();
       this.net.broadcastEvent({
@@ -789,7 +793,10 @@ export class Game {
       });
     } catch (err) {
       this.net.disconnect();
-      this.ui.setMenuBusy(false, `Falha ao entrar: ${err.message || err.type}`, true);
+      const failure = err.type === 'peer-unavailable'
+        ? `Não encontramos a sala ${code}. Ela pode ter fechado: peça um link novo.`
+        : `Falha ao entrar: ${err.message || err.type}`;
+      this.ui.setMenuBusy(false, failure, true);
     }
   }
 
@@ -1558,6 +1565,7 @@ export class Game {
     this.interpolator.clearAll();
     this._lastPingMs = null;
     this._loadMap(MATCH.DEFAULT_MAP);
+    this.invite?.clearAddress();
     this.ui.showMenu();
     this._positionMenuCamera();
   }

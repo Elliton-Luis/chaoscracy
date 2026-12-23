@@ -6,8 +6,11 @@ import Peer from 'peerjs';
 import { NETWORK } from '../config.js';
 import { CHANNELS, generateRoomCode, parseRoomCode } from './protocol.js';
 
+const JOIN_TIMEOUT_MS = 12000;
+
 export class PeerNetwork {
   constructor() {
+    this._pendingJoin = null;
     this.peer = null;
     this.isHost = false;
     this.roomCode = null;
@@ -65,62 +68,63 @@ export class PeerNetwork {
     this.disconnect();
     this.isHost = false;
     this.roomCode = code;
-    const hostPeerId = NETWORK.ROOM_PREFIX + this.roomCode;
 
     return new Promise((resolve, reject) => {
-      let settled = false;
-      this.peer = new Peer(undefined, {
+      const peer = new Peer(undefined, {
         config: { iceServers: NETWORK.ICE_SERVERS },
       });
+      this.peer = peer;
 
-      this.peer.on('open', (id) => {
-        this.localPeerId = id;
-
-        // Abre os dois canais dedicados para o host:
-        // 1) state: sem retransmissão e sem ordenação obrigatória (UDP-like)
-        const stateConn = this.peer.connect(hostPeerId, {
-          label: CHANNELS.STATE,
-          reliable: false,
-          serialization: 'json',
-        });
-
-        // 2) events: confiável e ordenado para eventos críticos de combate
-        const eventsConn = this.peer.connect(hostPeerId, {
-          label: CHANNELS.EVENTS,
-          reliable: true,
-          serialization: 'json',
-        });
-
-        this._registerConnection(stateConn);
-        this._registerConnection(eventsConn);
-
-        const timeout = setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            reject(new Error('Tempo esgotado ao conectar na sala. Verifique o código ou a rede (NAT/TURN).'));
-          }
-        }, 12000);
-
-        const prevOnPeerConnected = this.onPeerConnected;
-        this.onPeerConnected = (remoteId) => {
-          clearTimeout(timeout);
-          this.onPeerConnected = prevOnPeerConnected;
-          if (!settled) {
-            settled = true;
-          resolve({ roomCode: this.roomCode, peerId: id, hostPeerId: remoteId, mode });
-          }
-          if (prevOnPeerConnected) prevOnPeerConnected(remoteId);
-        };
+      this._trackPendingJoin({
+        reject,
+        succeed: (hostPeerId) => resolve({ roomCode: code, peerId: this.localPeerId, hostPeerId, mode }),
       });
 
-      this.peer.on('error', (err) => {
-        if (!settled) {
-          settled = true;
-          reject(err);
-        }
-        if (this.onError) this.onError(err);
+      peer.on('open', (id) => {
+        if (this.peer !== peer || !this._pendingJoin) return;
+        this.localPeerId = id;
+        this._openHostChannels(NETWORK.ROOM_PREFIX + code);
+      });
+
+      peer.on('error', (err) => {
+        if (this.peer === peer) this._reportError(err);
       });
     });
+  }
+
+  // Um prazo só para a entrada inteira, da abertura do Peer até os dois canais.
+  _trackPendingJoin({ succeed, reject }) {
+    const timeout = setTimeout(() => {
+      this._pendingJoin?.fail(new Error('Tempo esgotado ao conectar na sala. Verifique o código ou a rede (NAT/TURN).'));
+    }, JOIN_TIMEOUT_MS);
+    const end = () => {
+      clearTimeout(timeout);
+      this._pendingJoin = null;
+    };
+    this._pendingJoin = {
+      cancel: end,
+      fail: (err) => {
+        end();
+        reject(err);
+      },
+      succeed: (hostPeerId) => {
+        end();
+        succeed(hostPeerId);
+      },
+    };
+  }
+
+  // state: sem retransmissão (como UDP); events: confiável e ordenado, para o combate.
+  _openHostChannels(hostPeerId) {
+    for (const [label, reliable] of [[CHANNELS.STATE, false], [CHANNELS.EVENTS, true]]) {
+      this._registerConnection(this.peer.connect(hostPeerId, { label, reliable, serialization: 'json' }));
+    }
+  }
+
+  // Durante a entrada, o erro segue só pela promessa; depois dela, só por onError.
+  _reportError(err) {
+    if (this._pendingJoin) this._pendingJoin.fail(err);
+    else if (this.onError) this.onError(err);
   }
 
   _registerConnection(conn) {
@@ -142,9 +146,14 @@ export class PeerNetwork {
       entry.eventsConn = conn;
     }
 
+    // Uma tentativa anterior com o mesmo host não pode mexer na conexão atual.
+    const isCurrent = () => this.connections.get(remoteId) === entry;
+
     conn.on('open', () => {
+      if (!isCurrent()) return;
       if (entry.stateConn?.open && entry.eventsConn?.open && !entry.ready) {
         entry.ready = true;
+        this._pendingJoin?.succeed(remoteId);
         if (this.onPeerConnected) this.onPeerConnected(remoteId);
       }
     });
@@ -158,7 +167,7 @@ export class PeerNetwork {
     });
 
     const handleClose = () => {
-      if (!this.connections.has(remoteId)) return;
+      if (!isCurrent()) return;
       const wasReady = entry.ready;
       this.connections.delete(remoteId);
       try { entry.stateConn?.close(); } catch (_) {}
@@ -170,7 +179,7 @@ export class PeerNetwork {
 
     conn.on('close', handleClose);
     conn.on('error', (err) => {
-      if (this.onError) this.onError(err);
+      if (isCurrent()) this._reportError(err);
     });
   }
 
@@ -212,6 +221,8 @@ export class PeerNetwork {
   }
 
   disconnect() {
+    // A tentativa abandonada nunca termina: assim ela não age no lugar da nova.
+    this._pendingJoin?.cancel();
     for (const entry of this.connections.values()) {
       try { entry.stateConn?.close(); } catch (_) {}
       try { entry.eventsConn?.close(); } catch (_) {}

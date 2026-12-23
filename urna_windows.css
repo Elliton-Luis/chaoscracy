@@ -1200,3 +1200,157 @@ button.rule-vote-card.selected:enabled:hover,
     gap: 8px;
   }
 }
+
+/* Convite: a janela de personagem com nome, sala e entrada; as teclas ficam sempre à vista */
+.has-invite-link #menu-screen,
+#customize-overlay:not(.is-invite) .invite-only,
+#customize-overlay.is-invite .menu-only {
+  display: none !important;
+}
+
+#customize-overlay.is-invite .urna-window-top > div:first-child {
+  min-width: 0;
+}
+
+#invite-room-code {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#invite-status {
+  overflow-wrap: anywhere;
+}
+
+.invite-name-field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.invite-name-field label {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+@media (max-width: 1000px) {
+  #customize-overlay.is-invite .urna-window {
+    height: calc(100dvh - 48px);
+    gap: 8px;
+  }
+
+  #customize-overlay.is-invite h2 {
+    font-size: 30px;
+  }
+
+  #customize-overlay.is-invite .cust-screen {
+    overflow-y: auto;
+  }
+
+  #customize-overlay.is-invite :is(.cust-preview, .cust-choices) {
+    flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1000px) {
+  #customize-overlay.is-invite :is(.urna-window-top, .urna-window-keys, .cust-screen) {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  #customize-overlay.is-invite .urna-window-top {
+    align-items: center;
+  }
+
+  #customize-overlay.is-invite .cust-preview {
+    flex: 0 0 280px;
+    min-height: 0;
+  }
+
+  #customize-overlay.is-invite .cust-preview-stage {
+    flex: 1 1 0;
+  }
+
+  #customize-overlay.is-invite .cust-choices {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  #customize-overlay.is-invite .hub-tabs {
+    display: flex;
+  }
+
+  #customize-overlay.is-invite .cust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  #customize-overlay.is-invite .urna-window-top {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  #customize-overlay.is-invite h2 {
+    font-size: 26px;
+  }
+
+  #customize-overlay.is-invite .urna-window-note {
+    display: none;
+  }
+
+  /* O código normal cabe inteiro; só o longo passa do teto e ganha reticências */
+  #customize-overlay.is-invite .urna-display {
+    max-width: 45%;
+    padding: 8px 10px;
+    font-size: 22px;
+  }
+
+  /* A entrada é a ação principal: fica por cima na coluna */
+  #customize-overlay.is-invite .urna-window-keys {
+    flex-direction: column-reverse;
+    gap: 14px;
+  }
+
+  #customize-overlay.is-invite .cust-preview-stage {
+    flex: 0 0 150px;
+  }
+
+  #customize-overlay.is-invite .cust-preview-controls {
+    display: none;
+  }
+
+  #customize-overlay.is-invite .hub-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Sem erro nem conexão, a linha de status cede a altura para a tela interna */
+@media (max-width: 1000px) {
+  #customize-overlay.is-invite #invite-status:empty {
+    height: 0;
+    min-height: 0;
+    margin-top: -8px;
+  }
+}
+
+/* Prévia baixa: a frase cobriria a cabeça do boneco */
+@media (max-width: 639px), (max-width: 1000px) and (max-height: 700px) {
+  #customize-overlay.is-invite .cust-preview-badge {
+    display: none;
+  }
+}
+
+/* Cartão em meia coluna: a descrição não cabe */
+@media (min-width: 640px) and (max-width: 1000px) {
+  #customize-overlay.is-invite .cust-card small {
+    display: none;
+  }
+
+  #customize-overlay.is-invite .cust-card strong {
+    font-size: 21px;
+  }
+}

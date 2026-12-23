@@ -3,7 +3,7 @@
 
 import { COSMETICS, DEFAULT_APPEARANCE, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, SKINS, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
-import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/protocol.js';
+import { createRoomInviteUrl, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
 import { MenuSteps } from './menu_steps.js';
@@ -318,11 +318,6 @@ export class UI {
     this._updateMenuAppearanceLabel();
     this._updateMenuSelectedWeaponLabel();
     this._renderRulesCatalog();
-
-    const codeFromUrl = roomCodeFromSearch(window.location.search);
-    if (codeFromUrl) {
-      this.el.roomCodeInput.value = codeFromUrl;
-    }
   }
 
   _loadProfile() {
@@ -660,6 +655,30 @@ export class UI {
     this._updateMatchSummaries();
   }
 
+  showCustomize() {
+    this._renderCustomizeGrid();
+    this.el.menuScreen?.classList.add('hidden');
+    this.el.customizeOverlay?.classList.remove('hidden');
+    if (this._onCustomizeToggle) this._onCustomizeToggle(true, this.selectedAppearance);
+  }
+
+  hideCustomize() {
+    this.el.customizeOverlay?.classList.add('hidden');
+    this.el.menuScreen?.classList.remove('hidden');
+    if (this._onCustomizeToggle) this._onCustomizeToggle(false, this.selectedAppearance);
+  }
+
+  joinRoom(code) {
+    this._saveProfile();
+    this._onJoinRoom({
+      name: this.getPlayerName(),
+      skinId: this.selectedSkin,
+      appearance: { ...this.selectedAppearance },
+      weaponId: this.selectedWeapon,
+      code,
+    });
+  }
+
   _objectiveSuffix(objective) {
     if (objective === 'deathmatch') return '';
     return ` · ${objective === 'ctf' ? 'CTF' : MATCH_OBJECTIVES[objective].label}`;
@@ -691,10 +710,7 @@ export class UI {
 
     this.el.btnOpenCustomize?.addEventListener('click', () => {
       this._appearanceBackup = { ...this.selectedAppearance };
-      this._renderCustomizeGrid();
-      this.el.menuScreen?.classList.add('hidden');
-      this.el.customizeOverlay?.classList.remove('hidden');
-      if (this._onCustomizeToggle) this._onCustomizeToggle(true, this.selectedAppearance);
+      this.showCustomize();
     });
 
     this.el.btnCancelCustomize?.addEventListener('click', () => {
@@ -703,17 +719,13 @@ export class UI {
         this._saveProfile();
         this._updateMenuAppearanceLabel();
       }
-      this.el.customizeOverlay?.classList.add('hidden');
-      this.el.menuScreen?.classList.remove('hidden');
-      if (this._onCustomizeToggle) this._onCustomizeToggle(false, this.selectedAppearance);
+      this.hideCustomize();
     });
 
     this.el.btnCloseCustomize?.addEventListener('click', () => {
       this._appearanceBackup = null;
       this._saveProfile();
-      this.el.customizeOverlay?.classList.add('hidden');
-      this.el.menuScreen?.classList.remove('hidden');
-      if (this._onCustomizeToggle) this._onCustomizeToggle(false, this.selectedAppearance);
+      this.hideCustomize();
     });
 
     this.el.custTabs?.addEventListener('click', (e) => {
@@ -884,6 +896,7 @@ export class UI {
     this._onPreviewZoom = onPreviewZoom;
     this._onPreviewSetAngle = onPreviewSetAngle;
     this._onMatchDurationChange = onMatchDurationChange;
+    this._onJoinRoom = onJoinRoom;
     this.el.btnCreate.addEventListener('click', () => {
       this._saveProfile();
       onCreateRoom({
@@ -911,30 +924,10 @@ export class UI {
       }
     });
 
-    this.el.btnJoin.addEventListener('click', () => {
-      this._saveProfile();
-      const code = this.el.roomCodeInput.value.trim().toUpperCase();
-      onJoinRoom({
-        name: this.getPlayerName(),
-        skinId: this.selectedSkin,
-        appearance: { ...this.selectedAppearance },
-        weaponId: this.selectedWeapon,
-        code,
-      });
-    });
-
+    const joinTypedCode = () => this.joinRoom(this.el.roomCodeInput.value.trim().toUpperCase());
+    this.el.btnJoin.addEventListener('click', joinTypedCode);
     this.el.roomCodeInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        this._saveProfile();
-        const code = this.el.roomCodeInput.value.trim().toUpperCase();
-        onJoinRoom({
-          name: this.getPlayerName(),
-          skinId: this.selectedSkin,
-          appearance: { ...this.selectedAppearance },
-          weaponId: this.selectedWeapon,
-          code,
-        });
-      }
+      if (e.key === 'Enter') joinTypedCode();
     });
 
     this.el.btnLobbyStartVote?.addEventListener('click', () => onLobbyStartVote && onLobbyStartVote());
@@ -1006,7 +999,7 @@ export class UI {
     });
 
     this.el.btnCopyLink.addEventListener('click', () => {
-      const url = `${window.location.origin}${window.location.pathname}?sala=${this._currentRoomCode}`;
+      const url = createRoomInviteUrl(window.location, this._currentRoomCode);
       this._copyText(url, this.el.pauseFeedback, 'Link copiado!');
     });
 
@@ -1132,6 +1125,10 @@ export class UI {
   }
 
   setMenuBusy(busy, message = '', isError = false) {
+    if (this.invite?.active) {
+      this.invite.setBusy(busy, message, isError);
+      return;
+    }
     this.el.btnCreate.disabled = busy;
     this.el.btnJoin.disabled = busy;
     this.el.menuStatus.textContent = message;
@@ -1370,6 +1367,7 @@ export class UI {
   }
 
   showLobby(roomCode, isHost, mode = 'democracy', matchMinutes = null, objective = 'deathmatch') {
+    this.invite?.close();
     this._currentRoomCode = roomCode;
     this.el.menuScreen.classList.add('hidden');
     this.el.customizeOverlay?.classList.add('hidden');
