@@ -145,7 +145,6 @@ export class Game {
     this.objectiveState = null;
     this.teamState = null;
     this.coupState = null;
-    this._strikeSeq = 0;
     this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
@@ -1393,7 +1392,7 @@ export class Game {
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
     const mergedLoadout = { ...player.loadout };
     let changeLoadout = false;
-    // No Gun Game a troca é só entre a arma atual e a faca: o loadout não muda.
+    // No Gun Game a troca é só para a arma atual: o loadout não muda.
     const gunGame = this.objective.limitsWeapons;
     if (!gunGame && nextLoadout && typeof nextLoadout === 'object') {
       for (const cat of ['primary', 'secondary', 'melee']) {
@@ -1462,7 +1461,7 @@ export class Game {
     const remaining = Math.max(0, (this.localPlayer?.weaponSwitchReadyAt ?? 0) - this._gameTimeMs);
     const gunGame = this.objective.limitsWeapons;
     this.ui.updateWeaponSwitch(remaining, gunGame || Boolean(this._chaosEffects.forcedWeapon),
-      gunGame ? 'Gun Game: [1] Arma atual · [3] Faca' : undefined);
+      gunGame ? 'Gun Game: só a arma atual' : undefined);
   }
 
   _hostEndMatch() {
@@ -3236,7 +3235,7 @@ export class Game {
     }
   }
 
-  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null, strikeId = undefined) {
+  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null) {
     // Gun Game vencido: nem as outras vítimas do mesmo golpe recebem dano.
     if (!this.isHost || damage <= 0 || this.objectiveRound?.winnerId || this.coup.blocksActions) return;
     if (!allowSelf && attackerId === victimId) return;
@@ -3351,7 +3350,7 @@ export class Game {
         });
       }
       this._hostKillPlayer(victim, attacker, { isHead, weaponId: resolvedWeaponId, weaponName: resolvedWeaponName,
-        cause: crystalHit ? 'crystal_boss' : undefined }, { weaponId, strikeId });
+        cause: crystalHit ? 'crystal_boss' : undefined }, { weaponId });
     }
     if (this._chaosEffects.bloodDebt && attacker?.alive && attacker !== victim && actualDamage > 0) {
       this._hostProcessHit(attackerId, attackerId, actualDamage * 0.25, false, true, null, 'Boleto de Sangue');
@@ -5297,9 +5296,8 @@ export class Game {
     if (!attacker || !attacker.alive || attacker.oddStatus.startle > this._gameTimeMs) return;
     const skill = cfg.skill;
     if (isSkill && !skill) return;
-    const strikeId = ++this._strikeSeq;
     if (isSkill && skill.type === 'golden_burst') {
-      resolveGoldenBurst(this, attacker, cfg, strikeId);
+      resolveGoldenBurst(this, attacker, cfg);
       return;
     }
     if (isSkill && (cfg.id === 'guard_blade' || skill.type === 'spring_launch')) {
@@ -5321,7 +5319,7 @@ export class Game {
         best = distance;
         target = candidate;
       }
-      if (target && this._hostProcessHit(attackerId, target.id, skill.damage, false, false, cfg.id, null, strikeId) && target.alive) {
+      if (target && this._hostProcessHit(attackerId, target.id, skill.damage, false, false, cfg.id) && target.alive) {
         const dx = target.x - attacker.x;
         const dz = target.z - attacker.z;
         const hDist = Math.hypot(dx, dz) || 1;
@@ -5395,7 +5393,7 @@ export class Game {
       }
 
       const healthBefore = victim.health;
-      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id, null, strikeId);
+      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id);
       if (isSkill && skill.hitEffect && victim.alive && !(victim.spawnProtectionTimer > 0) &&
           (dmg === 0 || victim.health < healthBefore)) {
         if (skill.hitEffect === 'slice') {

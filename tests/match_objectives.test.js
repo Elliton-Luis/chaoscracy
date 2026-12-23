@@ -87,7 +87,7 @@ function createGame(t, { objective = 'gungame', isHost = true, localId = 'a', id
     _chaosEffects: {}, _bannedWeapons: new Set(), _swapCooldowns: new Map(), _hostLastShotTime: new Map(),
     _hostAmmo: new Map(), _firePatches: new Map(), _smokeClouds: new Map(), _pendingExplosions: [],
     _mapVotes: new Map(), _lobbyPlayers: new Map(), _lobbyPhase: null, _weaponRequestSeq: 0,
-    _grenadeSeq: 0, _rocketSeq: 0, _strikeSeq: 0, _lastUtilityThrowAt: new Map(), _skillCooldowns: new Map(),
+    _grenadeSeq: 0, _rocketSeq: 0, _lastUtilityThrowAt: new Map(), _skillCooldowns: new Map(),
     _grenadeCooldowns: { frag: 0, smoke: 0, flash: 0, molotov: 0, recursion: 0 },
     equippedUtilities: ['frag', 'smoke'], activeLoadoutSlot: 'primary',
     loadout: { primary: 'ak47', secondary: 'pistol9mm', melee: 'katana' },
@@ -143,21 +143,27 @@ function advance(round, id, count, victimId = 'b') {
   }
 }
 
+// Avança direto na rodada e publica, para o host ver a arma nova.
+function promote(game, id, count, victimId) {
+  advance(game.objectiveRound, id, count, victimId);
+  game.objective.publish();
+}
+
 function roundWith(Round, ...ids) {
   const round = new Round();
   for (const id of ids) round.addPlayer(id);
   return round;
 }
 
-const kill = (round, attackerId, victimId, weaponId = 'ak47', strikeId) =>
-  round.recordKill({ attackerId, victimId, weaponId, strikeId });
+const kill = (round, attackerId, victimId, weaponId = 'ak47') =>
+  round.recordKill({ attackerId, victimId, weaponId });
 
 const scoreOf = (game, id) => game.objectiveRound.score(id);
 
 const shot = (game, peerId, weaponId) => game._handleIncomingShot(peerId,
   { type: MSG.SHOT, weaponId, origin: { x: 0, y: 1, z: 0 }, pellets: [] });
 
-// Entrada de rede do golpe: é a mesma para qualquer lugar em que o host crie o strikeId.
+// Entrada de rede do golpe de faca.
 const stab = (game, attackerId, ...victimIds) => game._handleIncomingMelee(attackerId,
   { type: MSG.MELEE_ATTACK, weaponId: 'knife', hits: victimIds.map((victimId) => ({ victimId, isHead: true })) });
 
@@ -241,7 +247,7 @@ test('decisão: as 15 armas seguem a ordem do contrato e desconhecido usa a prim
 
 test('comp. 6 e 9: só a arma atual avança; outra arma, utilitária ou null não mudam', () => {
   const round = roundWith(GunGameRound, 'a', 'b');
-  for (const weaponId of ['bazooka', 'ak47', null, 'frag']) {
+  for (const weaponId of ['bazooka', 'ak47', 'knife', null, 'frag']) {
     assert.equal(kill(round, 'a', 'b', weaponId), false, String(weaponId));
   }
   assert.equal(round.score('a'), 0);
@@ -251,54 +257,29 @@ test('comp. 6 e 9: só a arma atual avança; outra arma, utilitária ou null nã
   assert.equal(kill(round, 'a', 'b', 'minigun'), false);
 });
 
-test('comp. 7: faca antes da última sobe 1, desce 1 da vítima e não passa de 0', () => {
-  const round = roundWith(GunGameRound, 'a', 'b');
-  advance(round, 'b', 1, 'a');
-  assert.equal(kill(round, 'a', 'b', 'knife', 1), true);
-  assert.deepEqual([round.score('a'), round.score('b')], [1, 0]);
-  kill(round, 'a', 'b', 'knife', 2);
-  assert.deepEqual([round.score('a'), round.score('b')], [2, 0]);
+test('T-25 comp. 5 e 7: a faca antes da última arma não muda o placar de ninguém', () => {
+  for (const score of [0, 1, 13]) {
+    const round = roundWith(GunGameRound, 'a', 'b');
+    advance(round, 'a', score);
+    advance(round, 'b', 2, 'a');
+    assert.equal(kill(round, 'a', 'b', 'knife'), false, `com ${score}`);
+    assert.deepEqual([round.score('a'), round.score('b')], [score, 2], `com ${score}`);
+  }
 });
 
-test('comp. 7: faca com 13 leva a 14 e não conclui a última arma no mesmo golpe', () => {
-  const round = roundWith(GunGameRound, 'a', 'b', 'c');
-  advance(round, 'a', 13);
-  advance(round, 'b', 2, 'c');
-  advance(round, 'c', 2, 'b');
-  kill(round, 'a', 'b', 'knife', 7);
-  kill(round, 'a', 'c', 'knife', 7);
-  assert.equal(round.score('a'), 14);
-  assert.equal(round.weaponFor('a'), 'knife');
-  assert.equal(round.snapshot().winnerId, null);
-  assert.deepEqual([round.score('b'), round.score('c')], [1, 1]);
-});
-
-test('comp. 7: um golpe avança uma arma, cada vítima desce 1 e o golpe seguinte avança de novo', () => {
-  const round = roundWith(GunGameRound, 'a', 'b', 'c');
-  advance(round, 'b', 2, 'a');
-  advance(round, 'c', 2, 'a');
-  kill(round, 'a', 'b', 'knife', 1);
-  assert.equal(kill(round, 'a', 'c', 'knife', 1), true);
-  assert.deepEqual(['a', 'b', 'c'].map((id) => round.score(id)), [1, 1, 1]);
-  kill(round, 'a', 'b', 'knife', 2);
-  assert.equal(round.score('a'), 2);
-});
-
-test('comp. 8: faca com 14 vence com 15, a vítima desce 1 e depois nada muda', () => {
+test('T-25 comp. 4, 6 e 7: com 14 a faca leva a 15, vence e a vítima não perde arma', () => {
   const round = roundWith(GunGameRound, 'a', 'b');
   advance(round, 'b', 3, 'a');
   advance(round, 'a', 14);
-  const victimBefore = round.score('b');
-  assert.equal(kill(round, 'a', 'b', 'knife', 1), true);
-  assert.equal(round.score('a'), 15);
+  assert.equal(round.weaponFor('a'), 'knife');
+  assert.equal(kill(round, 'a', 'b', 'knife'), true);
+  assert.deepEqual([round.score('a'), round.score('b')], [15, 3]);
   assert.equal(round.snapshot().winnerId, 'a');
-  assert.equal(round.score('b'), victimBefore - 1);
-  assert.equal(kill(round, 'a', 'b', 'knife', 2), false);
-  assert.equal(kill(round, 'b', 'a', 'knife', 3), false);
+  assert.equal(kill(round, 'b', 'a', 'minigun'), false);
   assert.equal(round.score('a'), 15);
 });
 
-test('comp. 8: com 13 a faca não vence; com 14 outra arma não vence', () => {
+test('T-25 comp. 6: com 14, outra arma não vence', () => {
   const round = roundWith(GunGameRound, 'a', 'b');
   advance(round, 'a', 14);
   assert.equal(kill(round, 'a', 'b', 'pistol9mm'), false);
@@ -451,22 +432,43 @@ test('comp. 9 e cuidado: dano sem arma original (granada) não conta como a arma
   assert.equal(scoreOf(game, 'a'), 0);
 });
 
-test('comp. 7: um golpe de faca do host elimina duas pessoas e avança uma arma só', (t) => {
-  const { game } = createGame(t, { ids: ['a', 'b', 'c'] });
+test('T-25 comp. 5: eliminação com a faca no host antes da última arma não muda o placar', (t) => {
+  const { game, sent } = createGame(t);
+  advance(game.objectiveRound, 'a', 2);
   advance(game.objectiveRound, 'b', 2, 'a');
-  advance(game.objectiveRound, 'c', 2, 'a');
-  game.players.get('a').setWeaponModel('knife');
-  stab(game, 'a', 'b', 'c');
-  assert.deepEqual(['a', 'b', 'c'].map((id) => scoreOf(game, id)), [1, 1, 1]);
-  revive(game, 'b');
-  game.players.get('a').setWeaponModel('knife');
-  stab(game, 'a', 'b');
-  assert.equal(scoreOf(game, 'a'), 2, 'golpe novo tem strikeId novo');
+  sent.length = 0;
+  hit(game, 'a', 'b', 'knife');
+  assert.deepEqual([scoreOf(game, 'a'), scoreOf(game, 'b')], [2, 2]);
+  assert.equal(sent.some((m) => m.type === MSG.OBJECTIVE_STATE), false);
+});
+
+test('T-25 comp. 6: a 14ª arma concluída põe a faca na mão, local e remota', (t) => {
+  const { game } = createGame(t);
+  advance(game.objectiveRound, 'a', 13);
+  advance(game.objectiveRound, 'b', 13, 'a');
+  hit(game, 'a', 'b', 'pistol9mm');
+  assert.equal(scoreOf(game, 'a'), 14);
+  assert.equal(game.weapon.config.id, 'knife');
+  assert.equal(game.players.get('a').weaponId, 'knife');
+  revive(game, 'a');
+  hit(game, 'b', 'a', 'pistol9mm');
+  assert.equal(game.players.get('b').weaponId, 'knife');
+});
+
+test('T-25 comp. 9: um disparo que elimina duas pessoas avança uma arma só', (t) => {
+  const { game } = createGame(t, { ids: ['a', 'b', 'c'] });
+  advance(game.objectiveRound, 'a', 2);
+  game.players.get('b').health = 10;
+  game.players.get('c').health = 10;
+  game._hostResolveShotDamage('a', WEAPONS.railgun, [{ piercedPlayers: [
+    { playerId: 'b', distance: 5 }, { playerId: 'c', distance: 8 }] }]);
+  assert.deepEqual(['b', 'c'].map((id) => game.players.get(id).alive), [false, false]);
+  assert.equal(scoreOf(game, 'a'), 3);
 });
 
 test('comp. 8: golpe vencedor publica DEATH, OBJECTIVE_STATE e MATCH_END e poupa a outra vítima', (t) => {
   const { game, sent, el, elements } = createGame(t, { ids: ['a', 'b', 'c'] });
-  advance(game.objectiveRound, 'a', 14);
+  promote(game, 'a', 14);
   game.players.get('a').setWeaponModel('knife');
   sent.length = 0;
   stab(game, 'a', 'b', 'c');
@@ -568,26 +570,39 @@ test('comp. 10 e corrida: o host recusa tiro de arma antiga ou de fora e aceita 
   assert.equal(sent.filter((m) => m.type === MSG.SHOT).length, 1);
 });
 
-test('comp. 10: o host recusa a troca e o golpe com qualquer outra arma, e aceita a faca sem espera', (t) => {
+test('T-25 comp. 5: antes da última arma o host recusa troca, golpe, poder e arremesso com a faca', (t) => {
   const { game, sent } = createGame(t);
+  promote(game, 'b', 13, 'a');
   const b = game.players.get('b');
-  for (const weaponId of ['ak47', 'bazooka', 'katana']) {
+  b.setWeaponModel('pistol9mm');
+  for (const weaponId of ['knife', 'ak47', 'katana']) {
     game._hostSwitchWeapon('b', weaponId, 1);
-    assert.equal(b.weaponId, 'minigun', weaponId);
+    assert.equal(b.weaponId, 'pistol9mm', weaponId);
   }
   game._hostSwitchWeapon('b', 'ak47', 2, { primary: 'ak47' });
-  assert.equal(b.weaponId, 'minigun');
+  assert.equal(b.weaponId, 'pistol9mm');
 
-  b.setWeaponModel('sledgehammer');
-  game._handleIncomingMelee('b', { type: MSG.MELEE_ATTACK, weaponId: 'sledgehammer', hits: [{ victimId: 'a' }] });
+  b.setWeaponModel('knife');
+  for (const isSkill of [false, true]) {
+    game._handleIncomingMelee('b', { type: MSG.MELEE_ATTACK, weaponId: 'knife', isSkill, hits: [{ victimId: 'a' }] });
+  }
+  for (const weaponId of ['knife', 'throwing_knives']) {
+    b.setWeaponModel(weaponId);
+    game._handleIncomingRocketSpawn('b', { type: MSG.ROCKET_SPAWN, id: weaponId, weaponId,
+      origin: { x: 0, y: 1, z: 0 }, velocity: { x: 0, y: 0, z: 1 }, dir: { x: 0, y: 0, z: 1 } });
+  }
   assert.equal(game.players.get('a').health, 100);
+  assert.equal(sent.some((m) => [MSG.MELEE_ATTACK, MSG.ROCKET_SPAWN].includes(m.type)), false);
+});
 
-  b.setWeaponModel('minigun');
-  game._hostSwitchWeapon('b', 'knife', 3);
-  assert.equal(b.weaponId, 'knife');
-  game._hostSwitchWeapon('b', 'minigun', 4);
-  assert.equal(b.weaponId, 'minigun');
-  assert.equal(sent.some((m) => m.type === MSG.MELEE_ATTACK), false);
+test('T-25 comp. 6: na última arma o host aceita o golpe de faca e ele vence', (t) => {
+  const { game } = createGame(t);
+  promote(game, 'b', 14, 'a');
+  game.players.get('b').setWeaponModel('knife');
+  game.players.get('a').health = 10;
+  game._handleIncomingMelee('b', { type: MSG.MELEE_ATTACK, weaponId: 'knife', hits: [{ victimId: 'a' }] });
+  assert.equal(scoreOf(game, 'b'), 15);
+  assert.equal(game.objectiveState.winnerId, 'b');
 });
 
 test('comp. 10: utilitárias bloqueadas no lançamento local e no pedido do cliente', (t) => {
@@ -599,42 +614,67 @@ test('comp. 10: utilitárias bloqueadas no lançamento local e no pedido do clie
   assert.equal(sent.some((m) => m.type === MSG.GRENADE_THROW), false);
 });
 
-test('comp. 10: teclas 1, 2 e 3 e a roda alternam arma atual e faca; M não abre o arsenal', (t) => {
-  const { game } = createGame(t);
-  let callbacks;
-  game.ui = stub({ bindCallbacks: (c) => { callbacks = c; } });
-  game._setupBindings();
-  for (const [slot, expected] of [[3, 'knife'], [1, 'minigun'], [3, 'knife'], [2, 'minigun']]) {
-    game.input.onWeaponSlotPressed(slot);
-    assert.equal(game.weapon.config.id, expected, `tecla ${slot}`);
+test('T-25 comp. 8: teclas 1, 2 e 3 e a roda mantêm a arma atual sem pedir troca; M não abre o arsenal', (t) => {
+  for (const [score, weaponId] of [[0, 'minigun'], [13, 'pistol9mm'], [14, 'knife']]) {
+    const { game, sent } = createGame(t, { isHost: false, localId: 'b' });
+    receiveState(game, score);
+    let callbacks;
+    game.ui = stub({ bindCallbacks: (c) => { callbacks = c; } });
+    game._setupBindings();
+    sent.length = 0;
+    for (const slot of [1, 2, 3]) {
+      game.input.onWeaponSlotPressed(slot);
+      assert.equal(game.weapon.config.id, weaponId, `tecla ${slot} com ${score}`);
+    }
+    for (const delta of [1, -1]) {
+      game.input.onWeaponScroll(delta);
+      assert.equal(game.weapon.config.id, weaponId, `roda ${delta} com ${score}`);
+    }
+    assert.deepEqual(sent.filter((m) => m.type === MSG.WEAPON_CHANGE), [], `com ${score}`);
+    game.input.onArsenalTogglePressed();
+    callbacks.onOpenArsenal();
+    assert.ok(!game._arsenalOpen);
   }
-  for (const [delta, expected] of [[1, 'knife'], [1, 'minigun'], [-1, 'knife'], [-1, 'minigun']]) {
-    game.input.onWeaponScroll(delta);
-    assert.equal(game.weapon.config.id, expected, `roda ${delta}`);
-  }
-  game.input.onArsenalTogglePressed();
-  callbacks.onOpenArsenal();
-  assert.ok(!game._arsenalOpen);
 });
 
-test('corrida: avanço com troca para a faca pendente deixa a faca na mão e a arma nova na tecla 1', (t) => {
-  const { game, sent } = createGame(t, { isHost: false, localId: 'b' });
-  game.ui = stub({ bindCallbacks() {} });
-  game._setupBindings();
-  const confirm = () => {
-    const { weaponId, requestId } = sent.filter((m) => m.type === MSG.WEAPON_CHANGE).at(-1);
-    game._onEventMessage('a', { type: MSG.WEAPON_CHANGE, playerId: 'b', weaponId, requestId,
-      category: weaponId === 'knife' ? 'melee' : 'primary', loadout: null, cooldownMs: 0 });
-  };
-  game.input.onWeaponSlotPressed(3);
-  const state = { objective: 'gungame', scores: [['b', 1]], leaderId: null, winnerId: null };
-  game._onEventMessage('a', { type: MSG.OBJECTIVE_STATE, mapId: 'arena', state });
-  confirm();
-  assert.equal(game.weapon.config.id, 'knife');
-  game.input.onWeaponSlotPressed(1);
-  assert.equal(sent.at(-1).weaponId, 'bazooka');
-  confirm();
-  assert.equal(game.weapon.config.id, 'bazooka');
+test('T-25 comp. 10: o README não diz mais que a faca está sempre disponível nem que a vítima volta', () => {
+  const lines = readFileSync(new URL('../README.md', import.meta.url), 'utf8').split('\n');
+  const keys = lines.find((line) => line.includes('roda do mouse'));
+  const gunGame = lines.find((line) => line.startsWith('- **Gun Game:**'));
+  assert.doesNotMatch(keys, /3 pega a faca/);
+  assert.doesNotMatch(gunGame, /o tempo todo|faz a vítima voltar/i);
+  assert.match(gunGame, /faca/i);
+});
+
+// Deixa b e c quase mortos junto do ponto da explosão, longe do atirador a.
+function victimsAt(game, point) {
+  Object.assign(game.players.get('a'), { x: 30, y: 0, z: 30 });
+  for (const id of ['b', 'c']) Object.assign(game.players.get(id), { x: point.x, y: 0, z: point.z, health: 10 });
+}
+
+const aliveOf = (game, ...ids) => ids.map((id) => game.players.get(id).alive);
+
+test('T-25 comp. 9: uma granada do MGL que elimina duas pessoas avança uma arma só', (t) => {
+  const { game } = createGame(t, { ids: ['a', 'b', 'c'] });
+  promote(game, 'a', 10);
+  const point = { x: 0, y: 0.9, z: 0 };
+  victimsAt(game, point);
+  game._hostDetonateGrenade({ id: 'mgl-1', grenadeType: 'mgl', shooterId: 'a' }, point);
+  assert.deepEqual(aliveOf(game, 'b', 'c'), [false, false]);
+  assert.equal(game.players.get('a').kills, 2);
+  assert.equal(scoreOf(game, 'a'), 11);
+});
+
+test('T-25 comp. 9: um foguete da Bazuca que elimina duas pessoas avança uma arma só', (t) => {
+  const { game } = createGame(t, { ids: ['a', 'b', 'c'] });
+  promote(game, 'a', 1);
+  const point = { x: 0, y: 0.9, z: 0 };
+  victimsAt(game, point);
+  game._hostDetonateRocket({ id: 'r1', weaponId: 'bazooka', shooterId: 'a', damage: WEAPONS.bazooka.damage,
+    splashRadius: WEAPONS.bazooka.splashRadius, dx: 0, dy: 0, dz: 1 }, point);
+  assert.deepEqual(aliveOf(game, 'b', 'c'), [false, false]);
+  assert.equal(game.players.get('a').kills, 2);
+  assert.equal(scoreOf(game, 'a'), 2);
 });
 
 // ---- Votação ----
@@ -939,23 +979,22 @@ test('comp. 5: a revanche (LOBBY_TO_VOTE e MATCH_START) zera placar e arma', (t)
   assert.equal(game.weapon.config.id, 'minigun');
 });
 
-test('comp. 10 e corrida: com a faca pendente, voltar uma arma deixa o pente dela cheio', (t) => {
+test('T-25 comp. 6: no cliente, chegar a 14 põe a faca na mão sem pedir troca ao host', (t) => {
   const { game, sent } = createGame(t, { isHost: false, localId: 'b' });
-  game.ui = stub({ bindCallbacks() {} });
-  game._setupBindings();
-  const confirm = () => {
-    const { weaponId, requestId } = sent.filter((m) => m.type === MSG.WEAPON_CHANGE).at(-1);
-    game._onEventMessage('a', { type: MSG.WEAPON_CHANGE, playerId: 'b', weaponId, requestId,
-      category: weaponId === 'knife' ? 'melee' : 'primary', loadout: null, cooldownMs: 0 });
-  };
+  receiveState(game, 13);
+  sent.length = 0;
+  receiveState(game, 14);
+  assert.equal(game.weapon.config.id, 'knife');
+  assert.equal(game.players.get('b').weaponId, 'knife');
+  assert.deepEqual(sent.filter((m) => m.type === MSG.WEAPON_CHANGE), []);
+});
+
+test('T-25 comp. 6: com um pedido pendente da arma antiga, o avanço põe a nova na mão com o pente cheio', (t) => {
+  const { game } = createGame(t, { isHost: false, localId: 'b' });
+  game._pendingWeaponChoice = { requestId: 1, weaponId: 'minigun', deadline: performance.now() + 2500 };
   game.weapon.ammo = 1;
   receiveState(game, 1);
-  game.input.onWeaponSlotPressed(3);
-  receiveState(game, 0);
-  confirm();
-  assert.equal(game.weapon.config.id, 'knife');
-  game.input.onWeaponSlotPressed(1);
-  confirm();
-  assert.equal(game.weapon.config.id, 'minigun');
-  assert.equal(game.weapon.ammo, WEAPONS.minigun.magSize);
+  assert.equal(game.weapon.config.id, 'bazooka');
+  assert.equal(game.players.get('b').weaponId, 'bazooka');
+  assert.equal(game.weapon.ammo, WEAPONS.bazooka.magSize);
 });

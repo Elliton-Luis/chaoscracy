@@ -1,10 +1,11 @@
 import { BAN_WEAPON, CHAOS_RULES } from './rule_vote.js';
 
+export const GUN_GAME_KNIFE = 'knife';
+
 export const GUN_GAME_WEAPONS = Object.freeze([
   'minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun', 'crossbow',
-  'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'knife',
+  'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', GUN_GAME_KNIFE,
 ]);
-export const GUN_GAME_KNIFE = 'knife';
 
 export const GUN_GAME_EXCLUDED_RULES = Object.freeze([...new Set([
   ...Object.keys(CHAOS_RULES).filter((id) => CHAOS_RULES[id].effects?.forcedWeapon),
@@ -20,7 +21,6 @@ export class GunGameRound {
   constructor() {
     this.scores = new Map();
     this.winnerId = null;
-    this._lastAdvanceStrike = new Map();
   }
 
   addPlayer(id) {
@@ -29,7 +29,6 @@ export class GunGameRound {
 
   removePlayer(id) {
     this.scores.delete(id);
-    this._lastAdvanceStrike.delete(id);
   }
 
   score(id) {
@@ -40,30 +39,13 @@ export class GunGameRound {
     return gunGameWeaponAt(this.score(id));
   }
 
-  recordKill({ attackerId, victimId, weaponId, strikeId }) {
+  // A arma muda a cada avanço: outra vítima do mesmo disparo não conta de novo.
+  recordKill({ attackerId, victimId, weaponId }) {
     if (this.winnerId !== null || attackerId === victimId) return false;
     if (!this.scores.has(attackerId) || !this.scores.has(victimId)) return false;
-    if (weaponId !== GUN_GAME_KNIFE && weaponId !== this.weaponFor(attackerId)) return false;
-    // Um golpe que elimina várias pessoas avança uma arma só.
-    const repeatedStrike = strikeId !== undefined && this._lastAdvanceStrike.get(attackerId) === strikeId;
-    if (!repeatedStrike) this._advance(attackerId, weaponId, strikeId);
-    const demoted = weaponId === GUN_GAME_KNIFE && this._demote(victimId);
-    return !repeatedStrike || demoted;
-  }
-
-  _advance(id, weaponId, strikeId) {
-    const score = this.score(id);
-    const onLastWeapon = score === GUN_GAME_WEAPONS.length - 1;
-    // Antes da última arma, weaponId é a arma atual ou a faca: as duas avançam só um passo.
-    this.scores.set(id, score + 1);
-    if (onLastWeapon && weaponId === GUN_GAME_KNIFE) this.winnerId = id;
-    if (strikeId !== undefined) this._lastAdvanceStrike.set(id, strikeId);
-  }
-
-  _demote(id) {
-    const score = this.score(id);
-    if (score === 0) return false;
-    this.scores.set(id, score - 1);
+    if (weaponId !== this.weaponFor(attackerId)) return false;
+    this.scores.set(attackerId, this.score(attackerId) + 1);
+    if (this.score(attackerId) === GUN_GAME_WEAPONS.length) this.winnerId = attackerId;
     return true;
   }
 

@@ -100,7 +100,7 @@ function createGame(t, { objective = 'zone', isHost = true, localId = 'a', ids =
     _chaosEffects: {}, _chaosPhysics: PLAYER, _bannedWeapons: new Set(), _swapCooldowns: new Map(),
     _hostLastShotTime: new Map(), _hostAmmo: new Map(), _firePatches: new Map(), _smokeClouds: new Map(),
     _pendingExplosions: [], _mapVotes: new Map(), _lobbyPlayers: new Map(), _lobbyPhase: null, _weaponRequestSeq: 0,
-    _grenadeSeq: 0, _rocketSeq: 0, _strikeSeq: 0, _lastUtilityThrowAt: new Map(), _skillCooldowns: new Map(),
+    _grenadeSeq: 0, _rocketSeq: 0, _lastUtilityThrowAt: new Map(), _skillCooldowns: new Map(),
     _grenadeCooldowns: { frag: 0, smoke: 0, flash: 0, molotov: 0, recursion: 0 },
     _camBounceVel: 0, _camBounceY: 0, _camRunPhase: 0, _camStrafeRoll: 0, _secretPortalCooldown: 0, _pingTimer: 0,
     equippedUtilities: ['frag', 'smoke'], activeLoadoutSlot: 'primary',

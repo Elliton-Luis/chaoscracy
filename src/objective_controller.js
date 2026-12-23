@@ -1,4 +1,4 @@
-import { GUN_GAME_EXCLUDED_RULES, GUN_GAME_KNIFE, GunGameRound, gunGameWeaponAt } from './gun_game.js';
+import { GUN_GAME_EXCLUDED_RULES, GunGameRound, gunGameWeaponAt } from './gun_game.js';
 import { LeaderHuntRound } from './leader_hunt.js';
 import { MSG } from './network/protocol.js';
 import { createZoneRound, ZONE_INITIAL_STATE, ZoneObjective } from './zone_objective.js';
@@ -10,7 +10,7 @@ const ROUND_BY_OBJECTIVE = {
   zone: createZoneRound,
 };
 const EXTRA_STATE_BY_OBJECTIVE = { zone: ZONE_INITIAL_STATE };
-const KNIFE_SLOT = 3;
+const WEAPON_SLOT_COUNT = 3;
 
 const scoreIn = (state, id) => state?.scores.find(([playerId]) => playerId === id)?.[1] ?? 0;
 
@@ -133,7 +133,7 @@ export class ObjectiveController {
   }
 
   allowsWeapon(playerId, weaponId) {
-    return !this.limitsWeapons || weaponId === GUN_GAME_KNIFE || weaponId === this.currentWeapon(playerId);
+    return !this.limitsWeapons || weaponId === this.currentWeapon(playerId);
   }
 
   equip(player) {
@@ -145,23 +145,20 @@ export class ObjectiveController {
       return;
     }
     game.weapon.reset();
-    // A faca pedida e ainda sem resposta do host fica na mão.
-    if (game._pendingWeaponChoice?.weaponId === GUN_GAME_KNIFE) return;
     if (game.weapon.config.id !== weaponId || player.weaponId !== weaponId) game._switchLocalWeapon(weaponId);
     game.ui.updateWeapon(game.weapon.hudAmmo, false, 0, game.weapon.hudReserve);
   }
 
   selectSlot(slot) {
-    if (slot > KNIFE_SLOT) return;
-    this._request(slot === KNIFE_SLOT ? GUN_GAME_KNIFE : this.currentWeapon(this.game.localPlayer?.id));
+    if (slot <= WEAPON_SLOT_COUNT) this._requestCurrentWeapon();
   }
 
   toggleWeapon() {
-    const holdsKnife = this.game.weapon.config.id === GUN_GAME_KNIFE;
-    this._request(holdsKnife ? this.currentWeapon(this.game.localPlayer?.id) : GUN_GAME_KNIFE);
+    this._requestCurrentWeapon();
   }
 
-  _request(weaponId) {
+  _requestCurrentWeapon() {
+    const weaponId = this.currentWeapon(this.game.localPlayer?.id);
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
     this.game._requestWeaponSwitch(category, weaponId);
   }

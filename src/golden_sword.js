@@ -87,7 +87,7 @@ export function admitGoldenStrike(game, attacker, cfg, isSkill) {
 }
 
 // Só o host: acha os alvos e calcula o dano, sem usar nada que o convidado mandou.
-export function resolveGoldenBurst(game, attacker, cfg, strikeId) {
+export function resolveGoldenBurst(game, attacker, cfg) {
   if (!isGoldenBurstReady(game, attacker, cfg)) return;
   const victims = findGoldenBurstVictims(cfg.skill, attacker, game.players, game.world.getColliders());
   const landed = victims.some(({ player }) => countsAsHit(player));
@@ -96,7 +96,7 @@ export function resolveGoldenBurst(game, attacker, cfg, strikeId) {
   reportGoldenCooldown(game, attacker, cfg);
   for (const { player, distance } of victims) {
     const damage = goldenBurstDamage(cfg.skill, distance);
-    game._hostProcessHit(attacker.id, player.id, damage, false, false, cfg.id, null, strikeId);
+    game._hostProcessHit(attacker.id, player.id, damage, false, false, cfg.id);
   }
 }
 
