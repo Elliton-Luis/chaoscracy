@@ -1257,3 +1257,193 @@ h2 {
     font-size: 18px;
   }
 }
+
+/* Tela estreita: vida à esquerda, munição à direita e utilitárias em uma linha acima. */
+@media (max-width: 700px) {
+  .hud-bottom-left {
+    bottom: 8px;
+    left: 8px;
+    width: 140px;
+    padding: 8px 10px;
+  }
+
+  .hud-bottom-right {
+    right: 8px;
+    bottom: 8px;
+    min-width: 0;
+    max-width: calc(100% - 164px);
+    padding: 6px 10px;
+    line-height: 1.25;
+  }
+
+  .weapon-slots {
+    gap: 3px;
+    max-width: 100%;
+    margin-bottom: 3px;
+  }
+
+  .w-slot {
+    padding: 1px 4px;
+    font-size: 9px;
+  }
+
+  .ammo-display {
+    font-size: 22px;
+  }
+
+  .ammo-reserve {
+    font-size: 14px;
+  }
+
+  .skill-wrap,
+  .reload-wrap {
+    margin-top: 4px;
+  }
+
+  /* A altura segue a caixa de munição com habilidade ou recarga. */
+  .hud-bottom-center {
+    bottom: 132px;
+    width: max-content;
+    gap: 6px;
+  }
+
+  /* Bateria: a caixa de munição mostra habilidade e recarga juntas. */
+  .hud-bottom-center:has(~ .hud-bottom-right #hud-skill-wrap:not(.hidden)):has(~ .hud-bottom-right #hud-reload-wrap:not(.hidden)) {
+    bottom: 158px;
+  }
+
+  .util-slot {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+
+  .hud-top-center {
+    top: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100% - 16px);
+  }
+
+  /* Metade da tela menos a folga da mira: as colunas não chegam ao centro. */
+  .hud-top-left,
+  .hud-top-right {
+    top: 176px;
+    max-width: calc(50% - 22px);
+    max-height: 240px;
+    overflow: hidden;
+  }
+
+  .hud-top-left {
+    left: 8px;
+  }
+
+  .hud-top-right {
+    right: 8px;
+  }
+
+  .hud-top-left > *,
+  .hud-top-right > * {
+    flex-shrink: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .room-badge,
+  .kill-item {
+    flex-wrap: wrap;
+  }
+
+  .kill-item {
+    justify-content: flex-end;
+  }
+
+  .hud-on-fire {
+    top: 96px;
+    font-size: 13px;
+  }
+
+  .hud-combo-banner {
+    top: 136px;
+    font-size: 20px;
+  }
+
+  #death-overlay {
+    align-items: flex-end;
+    padding-bottom: 188px;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 700px) {
+  .hud-bottom-center {
+    bottom: 114px;
+  }
+
+  .hud-bottom-center:has(~ .hud-bottom-right #hud-skill-wrap:not(.hidden)):has(~ .hud-bottom-right #hud-reload-wrap:not(.hidden)) {
+    bottom: 140px;
+  }
+}
+
+/* Celular deitado: as colunas sobem para os cantos e o placar fica entre elas. */
+@media (max-width: 700px) and (max-height: 420px) {
+  .hud-top-center {
+    max-width: calc(100% - 340px);
+  }
+
+  .hud-top-left,
+  .hud-top-right {
+    top: 8px;
+    max-width: 150px;
+    max-height: 230px;
+  }
+
+  .hud-top-right {
+    max-height: 200px;
+  }
+
+  .hud-on-fire {
+    top: 90px;
+  }
+
+  .hud-combo-banner {
+    top: 124px;
+  }
+
+  #death-overlay {
+    padding-bottom: 170px;
+  }
+}
+
+@media (max-height: 420px) {
+  .death-box {
+    padding: 8px 16px;
+  }
+
+  .death-box h2 {
+    margin-bottom: 2px;
+    font-size: 20px;
+  }
+
+  .death-killer {
+    font-size: 13px;
+  }
+
+  .death-weapon-row {
+    margin-top: 4px;
+    padding: 3px 8px;
+  }
+
+  .death-weapon-row img {
+    width: 40px;
+    height: 22px;
+  }
+
+  .respawn-timer {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+}
