@@ -8,6 +8,19 @@
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./menu.css" />
   <link rel="stylesheet" href="./urna_windows.css" />
+  <link rel="stylesheet" href="./menu_dark.css" />
+  <!-- Tema do menu antes da primeira pintura; a mesma regra de src/menu_theme.js -->
+  <script>
+    (() => {
+      let choice;
+      try {
+        choice = JSON.parse(localStorage.getItem('arena97_settings_v1'))?.menuTheme;
+      } catch { /* Sem armazenamento ou com JSON inválido, vale o automático. */ }
+      const systemDark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = choice === 'dark' || (choice !== 'light' && systemDark);
+      document.documentElement.dataset.menuTheme = dark ? 'dark' : 'light';
+    })();
+  </script>
   <!-- Roda antes da primeira pintura: quem chega por convite não vê o menu piscar -->
   <script>
     if (/[?&](room|sala)=[^&]/.test(location.search)) {
@@ -35,7 +48,10 @@
   <div id="menu-screen" class="overlay overlay-menu">
     <div class="urna-body panel-menu">
       <div class="brand">
-        <h1><img class="brand-logo" src="./logo.svg" alt="Chaoscracy" width="408" height="76" /></h1>
+        <h1>
+          <img class="brand-logo brand-logo-light" src="./logo.svg" alt="Chaoscracy" width="408" height="76" />
+          <img class="brand-logo brand-logo-dark" src="./logo-dark.svg" alt="Chaoscracy" width="408" height="76" />
+        </h1>
         <p class="brand-tagline">FPS Multiplayer P2P · Votação de Regras &amp; Caos</p>
       </div>
 
@@ -487,6 +503,14 @@
           </div>
         </div>
         <div class="urna-settings-column">
+          <div class="setting-row">
+            <label for="set-menu-theme">Tema do menu</label>
+            <select id="set-menu-theme">
+              <option value="auto" selected>Automático</option>
+              <option value="light">Claro</option>
+              <option value="dark">Escuro</option>
+            </select>
+          </div>
           <label class="urna-check">
             <input id="set-sfx-enabled" type="checkbox" checked />
             Som das armas e efeitos

@@ -8,6 +8,7 @@ import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
 import { MenuSteps } from './menu_steps.js';
 import { applyMenuTextures } from './menu_textures.js';
+import { normalizeMenuTheme } from './menu_theme.js';
 import { createPixelEmoji } from './pixel_emoji.js';
 import { normalizeTeamSettings } from './teams.js';
 import { describeTeamResult, groupByTeam, localTeamOf } from './team_view.js';
@@ -63,6 +64,7 @@ export class UI {
       setSfxEnabled: document.getElementById('set-sfx-enabled'),
       setMusicEnabled: document.getElementById('set-music-enabled'),
       setGraphics: document.getElementById('set-graphics'),
+      setMenuTheme: document.getElementById('set-menu-theme'),
       setAutoFps: document.getElementById('set-auto-fps'),
       setDebug: document.getElementById('set-debug'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
@@ -1032,9 +1034,10 @@ export class UI {
       const graphics = this.el.setGraphics.value;
       const autoFps = this.el.setAutoFps ? this.el.setAutoFps.checked : true;
       const debug = this.el.setDebug.checked;
+      const menuTheme = normalizeMenuTheme(this.el.setMenuTheme?.value);
       this.el.valVolume.textContent = `${Math.round(vol * 100)}%`;
       if (onSettingsChange) {
-        onSettingsChange({ sensitivity: sens, adsSensitivity, volume: vol, sfxEnabled, musicEnabled, graphics, autoFps, debug });
+        onSettingsChange({ sensitivity: sens, adsSensitivity, volume: vol, sfxEnabled, musicEnabled, graphics, autoFps, debug, menuTheme });
       }
     };
 
@@ -1048,9 +1051,10 @@ export class UI {
     this.el.setGraphics?.addEventListener('change', () => emitSettings());
     this.el.setAutoFps?.addEventListener('change', () => emitSettings());
     this.el.setDebug?.addEventListener('change', () => emitSettings());
+    this.el.setMenuTheme?.addEventListener('change', () => emitSettings());
   }
 
-  applySettingsToInputs({ sensitivity = 1.0, adsSensitivity = 1.0, volume, sfxEnabled = true, musicEnabled = true, graphics, autoFps = true, debug }) {
+  applySettingsToInputs({ sensitivity = 1.0, adsSensitivity = 1.0, volume, sfxEnabled = true, musicEnabled = true, graphics, autoFps = true, debug, menuTheme }) {
     const s = Math.max(0.1, Math.min(4.0, Number(sensitivity) || 1.0));
     const a = Math.max(0.2, Math.min(1.8, Number(adsSensitivity) || 1.0));
     if (this.el.setSensitivity) this.el.setSensitivity.value = String(s);
@@ -1073,6 +1077,9 @@ export class UI {
     this.setMusicEnabled(Boolean(musicEnabled));
     if (this.el.setGraphics) {
       this.el.setGraphics.value = graphics;
+    }
+    if (this.el.setMenuTheme) {
+      this.el.setMenuTheme.value = normalizeMenuTheme(menuTheme);
     }
     if (this.el.setAutoFps) {
       this.el.setAutoFps.checked = Boolean(autoFps);

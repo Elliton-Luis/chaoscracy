@@ -22,6 +22,7 @@ import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
 import { InputManager } from './input.js';
 import { AudioEngine } from './audio.js';
 import { UI } from './ui.js';
+import { MenuTheme, normalizeMenuTheme } from './menu_theme.js';
 import { InviteEntry } from './invite_entry.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
@@ -282,10 +283,12 @@ export class Game {
       graphics: 'medium',
       autoFps: true,
       debug: false,
+      menuTheme: 'auto',
     };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-      return { ...defaults, ...saved };
+      const settings = { ...defaults, ...saved };
+      return { ...settings, menuTheme: normalizeMenuTheme(settings.menuTheme) };
     } catch (_) {
       return defaults;
     }
@@ -296,6 +299,11 @@ export class Game {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch (_) {}
+    this._menuTheme ??= new MenuTheme({
+      root: globalThis.document?.documentElement,
+      matchMedia: globalThis.matchMedia?.bind(globalThis),
+    });
+    this._menuTheme.apply(this.settings.menuTheme);
 
     const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.medium;
     const baseRatio = preset.scale < 1 ? preset.scale : Math.min(window.devicePixelRatio || 1, preset.scale);
