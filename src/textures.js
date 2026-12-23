@@ -4,6 +4,8 @@
 
 import * as THREE from 'three';
 import { ODD_WEAPON_ART } from './odd_weapon_art.js';
+import { COSMETICS } from './config.js';
+import { pieceHex, shadePlainTrim } from './piece_colors.js';
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -1592,10 +1594,88 @@ export function createMapPreviewDataURL(mapId) {
 }
 
 // ---- Ícones procedurais de Cosméticos (56x56) para a aba de Customização ----
+const toCssColor = (color) => `#${color.toString(16).padStart(6, '0')}`;
+
+// Desenho de cada estampa sobre as duas pernas do ícone (x 15..26 e 30..41).
+const LEG_WEAR_ICON_MARKS = {
+  jeans: [[16, 9, 1, 34], [39, 9, 1, 34], [18, 13, 7, 2], [31, 13, 7, 2]],
+  ripped: [[17, 26, 7, 2], [18, 30, 7, 2], [31, 26, 7, 2], [32, 30, 7, 2]],
+  cargo: [[12, 24, 6, 9], [38, 24, 6, 9]],
+  plaid: [[15, 15, 11, 2], [30, 15, 11, 2], [15, 26, 11, 2], [30, 26, 11, 2], [15, 37, 11, 2], [30, 37, 11, 2], [20, 9, 2, 34], [34, 9, 2, 34]],
+  sideStripe: [[15, 9, 3, 18], [38, 9, 3, 18]],
+  foldedHem: [[14, 27, 13, 5], [29, 27, 13, 5]],
+  flowers: [[18, 14, 6, 2], [20, 12, 2, 6], [33, 23, 6, 2], [35, 21, 2, 6], [19, 25, 4, 2], [33, 12, 4, 2]],
+};
+
+function drawLegWearIcon(ctx, style, colorHex, colors) {
+  // "Da Roupa" não tem cor própria: o ícone é uma calça cinza com calçado escuro.
+  const length = style.length ? Math.round(style.length * 56) : 34;
+  ctx.fillStyle = colorHex;
+  ctx.fillRect(15, 7, 26, 8);
+  ctx.fillRect(15, 9, 11, length);
+  ctx.fillRect(30, 9, 11, length);
+  ctx.fillStyle = '#d9a982';
+  ctx.fillRect(17, 9 + length, 7, 34 - length);
+  ctx.fillRect(32, 9 + length, 7, 34 - length);
+  ctx.fillStyle = toCssColor(style.detailColor ?? 0x1e293b);
+  for (const mark of LEG_WEAR_ICON_MARKS[style.pattern] ?? [[15, 9, 26, 3]]) ctx.fillRect(...mark);
+  ctx.fillStyle = pieceHex(colors, 'shoes', toCssColor(style.shoeColor ?? 0x292524));
+  const height = style.footwear === 'flipFlop' ? 3 : style.footwear === 'boot' ? 10 : 6;
+  ctx.fillRect(12, 49 - height, 14, height);
+  ctx.fillRect(30, 49 - height, 14, height);
+}
+
+function drawBearBeanieIcon(ctx, knitHex) {
+  const disc = (color, x, y, radius) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const x of [14, 42]) {
+    disc('#b9783f', x, 15, 8);
+    disc('#e3a3a0', x, 15, 4);
+  }
+  ctx.fillStyle = knitHex;
+  ctx.fillRect(16, 10, 24, 10);
+  ctx.fillRect(13, 24, 4, 9);
+  ctx.fillRect(39, 24, 4, 9);
+  ctx.fillStyle = '#b9783f';
+  ctx.fillRect(16, 13, 24, 1);
+  ctx.fillRect(16, 16, 24, 1);
+  ctx.fillRect(14, 19, 28, 5);
+  ctx.fillRect(14, 33, 2, 9);
+  ctx.fillRect(40, 33, 2, 9);
+  disc('#b9783f', 15, 44, 3);
+  disc('#b9783f', 41, 44, 3);
+}
+
+function drawPoloIcon(ctx, polo, bodyHex) {
+  ctx.fillStyle = toCssColor(polo.pantsColor);
+  ctx.fillRect(18, 36, 9, 14);
+  ctx.fillRect(29, 36, 9, 14);
+  const trim = polo.plainPolo
+    ? shadePlainTrim(Number.parseInt(bodyHex.slice(1), 16))
+    : polo.trimColor;
+  ctx.fillStyle = toCssColor(trim);
+  ctx.fillRect(20, 12, 6, 5);
+  ctx.fillRect(30, 12, 6, 5);
+  if (!polo.plainPolo) ctx.fillRect(16, 23, 24, 5);
+  ctx.fillRect(8, 29, 8, 3);
+  ctx.fillRect(40, 29, 8, 3);
+  ctx.fillStyle = '#3f3f46';
+  ctx.fillRect(27, 16, 2, 2);
+  ctx.fillRect(27, 20, 2, 2);
+}
+
 const _cosmeticIconCache = new Map();
 
-export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b', background = '#11161d') {
-  const key = `${category}:${itemId}:${background}`;
+export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b', background = '#11161d', colors = null) {
+  const slot = category === 'skinTone' ? 'skin' : category;
+  const paint = (original) => pieceHex(colors, slot, original);
+  const bodyHex = paint(colorHex);
+  const shoeHex = category === 'pants' ? pieceHex(colors, 'shoes', '') : '';
+  const key = `${category}:${itemId}:${background}:${bodyHex}:${paint('')}:${shoeHex}`;
   if (_cosmeticIconCache.has(key)) return _cosmeticIconCache.get(key);
   if (typeof document === 'undefined') return '';
 
@@ -1607,14 +1687,17 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
 
   if (category === 'outfit') {
     // Silhueta de torso + mangas + calça
-    ctx.fillStyle = colorHex;
+    ctx.fillStyle = bodyHex;
     ctx.fillRect(16, 12, 24, 24);
     ctx.fillRect(8, 14, 8, 18);
     ctx.fillRect(40, 14, 8, 18);
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(18, 36, 9, 14);
     ctx.fillRect(29, 36, 9, 14);
-    if (itemId === 'terno') {
+    const polo = COSMETICS.outfits[itemId]?.trimColor ? COSMETICS.outfits[itemId] : null;
+    if (polo) {
+      drawPoloIcon(ctx, polo, bodyHex);
+    } else if (itemId === 'terno') {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(24, 12, 8, 16);
       ctx.fillStyle = '#dc2626';
@@ -1663,28 +1746,28 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
     }
   } else if (category === 'headgear') {
     // Cabeça base + acessório
-    ctx.fillStyle = itemId === 'chicken_head' ? '#facc15' : '#d9a982';
+    ctx.fillStyle = itemId === 'chicken_head' ? paint('#facc15') : '#d9a982';
     ctx.fillRect(16, 18, 24, 24);
     ctx.fillStyle = '#111827';
     ctx.fillRect(21, 27, 4, 4);
     ctx.fillRect(31, 27, 4, 4);
 
     if (itemId === 'cap') {
-      ctx.fillStyle = '#1c1917';
+      ctx.fillStyle = paint('#1c1917');
       ctx.fillRect(14, 14, 28, 8);
       ctx.fillRect(14, 19, 34, 4);
     } else if (itemId === 'police_hat') {
-      ctx.fillStyle = '#172554';
+      ctx.fillStyle = paint('#172554');
       ctx.fillRect(13, 12, 30, 10);
       ctx.fillStyle = '#09090b';
       ctx.fillRect(14, 20, 28, 3);
       ctx.fillStyle = '#facc15';
       ctx.fillRect(25, 14, 6, 5);
     } else if (itemId === 'army_helmet') {
-      ctx.fillStyle = '#3f5327';
+      ctx.fillStyle = paint('#3f5327');
       ctx.fillRect(13, 12, 30, 14);
     } else if (itemId === 'ski_mask' || itemId === 'skull_mask') {
-      ctx.fillStyle = '#111827';
+      ctx.fillStyle = paint('#111827');
       ctx.fillRect(15, 17, 26, 26);
       ctx.fillStyle = '#d9a982';
       ctx.fillRect(19, 25, 18, 6);
@@ -1697,7 +1780,7 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
         ctx.fillRect(21, 37, 14, 5);
       }
     } else if (itemId === 'gas_mask') {
-      ctx.fillStyle = '#1f2937';
+      ctx.fillStyle = paint('#1f2937');
       ctx.fillRect(15, 17, 26, 26);
       ctx.fillStyle = '#0ea5e9';
       ctx.fillRect(19, 23, 18, 7);
@@ -1711,13 +1794,13 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = '#f97316';
       ctx.fillRect(23, 31, 10, 7);
     } else if (itemId === 'top_hat') {
-      ctx.fillStyle = '#09090b';
+      ctx.fillStyle = paint('#09090b');
       ctx.fillRect(10, 18, 36, 4);
       ctx.fillRect(17, 4, 22, 15);
       ctx.fillStyle = '#dc2626';
       ctx.fillRect(17, 15, 22, 3);
     } else if (itemId === 'jason_mask') {
-      ctx.fillStyle = '#e7e5e4';
+      ctx.fillStyle = paint('#e7e5e4');
       ctx.beginPath();
       ctx.arc(28, 29, 14, 0, Math.PI * 2);
       ctx.fill();
@@ -1732,7 +1815,7 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(25, 35, 6, 4);
     } else if (itemId === 'heisenberg_hat') {
       // Cabeça careca + chapéu preto + óculos + cavanhaque
-      ctx.fillStyle = '#111827';
+      ctx.fillStyle = paint('#111827');
       ctx.fillRect(10, 17, 36, 4);
       ctx.fillRect(17, 7, 22, 11);
       ctx.fillStyle = '#44403c';
@@ -1746,7 +1829,7 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(24, 36, 8, 6);
     } else if (itemId === 't800_head') {
       // Metade direita cromada + olho vermelho cibernético
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = paint('#94a3b8');
       ctx.fillRect(28, 17, 13, 26);
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(30, 25, 7, 7);
@@ -1756,6 +1839,22 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fill();
       ctx.fillStyle = '#cbd5e1';
       ctx.fillRect(29, 35, 9, 4);
+    } else if (itemId === 'headphones') {
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(12, 11, 32, 4);
+      ctx.fillRect(12, 11, 4, 18);
+      ctx.fillRect(40, 11, 4, 18);
+      ctx.fillStyle = paint('#f97316');
+      ctx.fillRect(9, 24, 9, 15);
+      ctx.fillRect(38, 24, 9, 15);
+    } else if (itemId === 'bandana') {
+      ctx.fillStyle = paint('#14b8a6');
+      ctx.fillRect(15, 19, 26, 6);
+      ctx.fillRect(41, 19, 6, 6);
+      ctx.fillRect(42, 25, 3, 9);
+      ctx.fillRect(47, 23, 3, 9);
+    } else if (itemId === 'bear_beanie') {
+      drawBearBeanieIcon(ctx, paint('#eadfc8'));
     }
   } else if (category === 'vest') {
     if (itemId === 'none') {
@@ -1767,7 +1866,7 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.lineTo(38, 18);
       ctx.stroke();
     } else if (itemId === 'trench_coat') {
-      ctx.fillStyle = '#292524';
+      ctx.fillStyle = paint('#292524');
       ctx.fillRect(13, 12, 11, 36);
       ctx.fillRect(32, 12, 11, 36);
       ctx.fillStyle = '#44403c';
@@ -1776,11 +1875,19 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(13, 27, 30, 4);
       ctx.fillStyle = '#a16207';
       ctx.fillRect(25, 26, 6, 6);
+    } else if (itemId === 'backpack') {
+      ctx.fillStyle = paint('#475569');
+      ctx.fillRect(14, 13, 28, 34);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(22, 8, 12, 5);
+      ctx.fillRect(18, 29, 20, 14);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(18, 22, 20, 2);
     } else {
-      ctx.fillStyle =
+      ctx.fillStyle = paint(
         itemId === 'police_vest' ? '#1e3a8a' :
         itemId === 'army_vest' ? '#365314' :
-        itemId === 'gold_vest' ? '#eab308' : '#18181b';
+        itemId === 'gold_vest' ? '#eab308' : '#18181b');
       ctx.fillRect(14, 14, 28, 28);
       ctx.fillRect(16, 8, 7, 8);
       ctx.fillRect(33, 8, 7, 8);
@@ -1794,6 +1901,8 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
         ctx.fillRect(33, 30, 6, 8);
       }
     }
+  } else if (category === 'pants') {
+    if (COSMETICS.pants[itemId]) drawLegWearIcon(ctx, COSMETICS.pants[itemId], bodyHex, colors);
   } else if (category === 'face') {
     // Rosto base + barba / óculos / tapa-olho
     ctx.fillStyle = '#d9a982';
@@ -1803,7 +1912,7 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
     ctx.fillRect(33, 22, 4, 4);
 
     if (itemId === 'sunglasses' || itemId === 'aviator' || itemId === 'beard_sunglasses' || itemId === 'goatee_glasses') {
-      ctx.fillStyle = itemId === 'aviator' ? '#eab308' : '#09090b';
+      ctx.fillStyle = paint(itemId === 'aviator' ? '#eab308' : '#09090b');
       ctx.fillRect(13, 20, 30, 3);
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(15, 21, 11, 8);
@@ -1813,37 +1922,51 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(32, 22, 4, 2);
     }
     if (itemId === 'eyepatch' || itemId === 'beard_eyepatch') {
-      ctx.strokeStyle = '#09090b';
+      const patchHex = itemId === 'eyepatch' ? paint('#09090b') : '#09090b';
+      ctx.strokeStyle = patchHex;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(14, 17);
       ctx.lineTo(42, 28);
       ctx.stroke();
-      ctx.fillStyle = '#09090b';
+      ctx.fillStyle = patchHex;
       ctx.fillRect(16, 20, 10, 9);
     }
     if (itemId === 'mustache') {
-      ctx.fillStyle = '#2b1d12';
+      ctx.fillStyle = paint('#2b1d12');
       ctx.fillRect(20, 31, 16, 4);
     }
     if (itemId === 'beard_short') {
-      ctx.fillStyle = '#2b1d12';
+      ctx.fillStyle = paint('#2b1d12');
       ctx.fillRect(16, 33, 24, 10);
       ctx.fillRect(20, 30, 16, 3);
     }
     if (itemId === 'beard_full' || itemId === 'beard_sunglasses' || itemId === 'beard_eyepatch') {
-      ctx.fillStyle = '#2b1d12';
+      ctx.fillStyle = paint('#2b1d12');
       ctx.fillRect(14, 31, 28, 13);
       ctx.fillRect(18, 42, 20, 7);
     }
     if (itemId === 'goatee_glasses') {
-      ctx.fillStyle = '#2b1d12';
+      ctx.fillStyle = paint('#2b1d12');
       ctx.fillRect(21, 31, 14, 3);
       ctx.fillRect(22, 34, 12, 9);
     }
+    if (itemId === 'round_glasses') {
+      ctx.fillStyle = 'rgba(186,230,253,0.55)';
+      ctx.strokeStyle = paint('#78350f');
+      ctx.lineWidth = 2;
+      for (const x of [21, 35]) {
+        ctx.beginPath();
+        ctx.arc(x, 24, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = paint('#78350f');
+      ctx.fillRect(26, 22, 4, 2);
+    }
   } else {
     // skinTone
-    ctx.fillStyle = colorHex;
+    ctx.fillStyle = bodyHex;
     ctx.fillRect(12, 12, 32, 32);
     ctx.fillStyle = '#111827';
     ctx.fillRect(19, 24, 5, 5);

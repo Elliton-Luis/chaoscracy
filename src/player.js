@@ -5,6 +5,12 @@ import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
 import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
+import { addBackpack, addBandana, addBearBeanie, addHeadphones, addPoloDetails, addRoundGlasses } from './cosmetic_accessories.js';
+import { createLegPivots } from './leg_wear.js';
+import { normalizeAppearance } from './appearance.js';
+import { paintOutfit, pieceColor } from './piece_colors.js';
+
+const PLATE_VESTS = new Set(['kevlar', 'police_vest', 'army_vest', 'gold_vest']);
 
 let cachedPlayerGrainTex = null;
 function getPlayerGrainTexture() {
@@ -428,39 +434,39 @@ export class Player {
   _normalizeAppearance(app, skinId) {
     const fallbackOutfit = skinId === 'casual' ? 'comum_casual' : DEFAULT_APPEARANCE.outfit;
     const fallbackHead = skinId === 'casual' ? 'cap' : DEFAULT_APPEARANCE.headgear;
-    const raw = app && typeof app === 'object' ? app : {};
-    return {
-      outfit: COSMETICS.outfits[raw.outfit] ? raw.outfit : fallbackOutfit,
-      headgear: COSMETICS.headgears[raw.headgear] ? raw.headgear : fallbackHead,
-      vest: COSMETICS.vests[raw.vest] ? raw.vest : DEFAULT_APPEARANCE.vest,
-      face: COSMETICS.faces[raw.face] ? raw.face : DEFAULT_APPEARANCE.face,
-      skinTone: COSMETICS.skinTones[raw.skinTone] ? raw.skinTone : DEFAULT_APPEARANCE.skinTone,
-    };
+    return normalizeAppearance(app, { ...DEFAULT_APPEARANCE, outfit: fallbackOutfit, headgear: fallbackHead });
+  }
+
+  // A mão em primeira pessoa usa o tom também com a fantasia de frango.
+  _handColor() {
+    const { outfit, skinTone, colors } = this.appearance;
+    const tone = COSMETICS.skinTones[skinTone].color;
+    return COSMETICS.outfits[outfit].isChicken ? tone : pieceColor(colors, 'skin', tone);
   }
 
   _createBodyMesh() {
     const app = this.appearance || DEFAULT_APPEARANCE;
-    const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+    const colors = app.colors;
+    const outfit = paintOutfit(COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano, colors);
     const toneCfg = COSMETICS.skinTones[app.skinTone] || COSMETICS.skinTones.medio;
     this.meshGroup = new THREE.Group();
     this.flashMaterials = [];
 
-    const skinColor = outfit.isChicken ? 0xfacc15 : toneCfg.color;
+    const skinColor = outfit.isChicken ? 0xfacc15 : pieceColor(colors, 'skin', toneCfg.color);
     const skinMat = flatMat(skinColor);
-    const hairMat = flatMat(outfit.hairColor ?? 0x2b2118);
+    const hairMat = flatMat(pieceColor(colors, 'hair', outfit.hairColor ?? 0x2b2118));
     const torsoMat = flatMat(outfit.torsoColor);
     const shirtMat = flatMat(outfit.shirtColor);
     const sleeveMat = flatMat(outfit.sleeveColor);
-    const pantsMat = flatMat(outfit.pantsColor);
-    const shoeMat = flatMat(outfit.shoeColor);
     const eyeMat = flatMat(0x111827);
 
     // Guarda materiais que piscam ao receber dano
     this.flashMaterials.push(
       { mat: torsoMat, base: outfit.torsoColor },
-      { mat: sleeveMat, base: outfit.sleeveColor },
-      { mat: pantsMat, base: outfit.pantsColor }
+      { mat: sleeveMat, base: outfit.sleeveColor }
     );
+    // Na polo a faixa do peito é o próprio tecido; sem piscar, sobraria um retângulo branco.
+    if (outfit.trimColor) this.flashMaterials.push({ mat: shirtMat, base: outfit.shirtColor });
 
     // Hitboxes separadas em cabeça, corpo e braços (para regra da Sniper: 1.7x cabeça, 2 tiros corpo, 20% braços)
     const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -497,24 +503,10 @@ export class Player {
     this.meshGroup.add(bodyHitbox, headHitbox, leftArmHit, rightArmHit);
 
     // ---- Pernas com pivô no quadril (y = 0.78) ----
-    const createLeg = (offsetX) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(offsetX, 0.78, 0);
-
-      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.2), pantsMat);
-      thigh.position.y = -0.32;
-      thigh.castShadow = true;
-
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.14, 0.27), shoeMat);
-      shoe.position.set(0, -0.71, -0.03);
-      shoe.castShadow = true;
-
-      pivot.add(thigh, shoe);
-      return pivot;
-    };
-
-    this.leftLegPivot = createLeg(-0.12);
-    this.rightLegPivot = createLeg(0.12);
+    const legs = createLegPivots({ pantsId: app.pants, outfit, colors, skinMaterial: skinMat, createMaterial: flatMat });
+    this.flashMaterials.push(...legs.flashMaterials);
+    this.leftLegPivot = legs.left;
+    this.rightLegPivot = legs.right;
     this.meshGroup.add(this.leftLegPivot, this.rightLegPivot);
 
     // ---- Tronco (jaqueta ou moletom) ----
@@ -638,12 +630,12 @@ export class Player {
 
     // ---- Coletes / Casacos Extras ----
     const vestId = app.vest || 'none';
-    if (vestId === 'kevlar' || vestId === 'police_vest' || vestId === 'army_vest' || vestId === 'gold_vest') {
+    if (PLATE_VESTS.has(vestId)) {
       const vestColor =
         vestId === 'police_vest' ? 0x1e3a8a :
         vestId === 'army_vest' ? 0x365314 :
         vestId === 'gold_vest' ? 0xeab308 : 0x18181b;
-      const vestMat = flatMat(vestColor);
+      const vestMat = flatMat(pieceColor(colors, 'vest', vestColor));
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.43, 0.31), vestMat);
       plate.position.set(0, 1.115, 0);
       const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.28), vestMat);
@@ -665,7 +657,7 @@ export class Player {
         }
       }
     } else if (vestId === 'trench_coat') {
-      const coatMat = flatMat(0x292524);
+      const coatMat = flatMat(pieceColor(colors, 'vest', 0x292524));
       const lapelMat = flatMat(0x3f3834);
       const buckleMat = flatMat(0xa16207);
       // Painel traseiro longo (cobre costas até os joelhos)
@@ -696,6 +688,8 @@ export class Player {
       const coatBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.03), buckleMat);
       coatBuckle.position.set(0, 0.94, -0.175);
       this.meshGroup.add(coatBack, coatSideL, coatSideR, coatFrontL, coatFrontR, lapelL, lapelR, collarBack, coatBelt, coatBuckle);
+    } else if (vestId === 'backpack') {
+      addBackpack(this.meshGroup, flatMat, pieceColor(colors, 'vest'));
     }
 
     // ---- Braço esquerdo (balança ao andar) ----
@@ -726,6 +720,12 @@ export class Player {
 
     this.remoteWeaponPivot.add(rightSleeve, rightHand);
     this.meshGroup.add(this.remoteWeaponPivot);
+    if (outfit.trimColor) {
+      const parts = { body: this.meshGroup, leftArm: this.leftArmPivot, rightArm: this.remoteWeaponPivot };
+      // A placa do colete fica rente ao peito, e os botões sairiam por cima dela.
+      addPoloDetails(parts, outfit.trimColor, flatMat,
+        { buttons: !PLATE_VESTS.has(vestId), stripe: !outfit.plainPolo });
+    }
     this._attachRemoteWeapon(this.weaponId);
 
     // ---- Cabeça low-poly + rosto simples + cabelo/boné ----
@@ -745,8 +745,9 @@ export class Player {
 
     // ---- Acessórios de Cabeça & Máscaras ----
     const headId = app.headgear || 'none';
+    const headMat = (original) => flatMat(pieceColor(colors, 'headgear', original));
     const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'heisenberg_hat';
-    const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat';
+    const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat' || headId === 'bear_beanie';
 
     if (!hideTopHair) {
       const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
@@ -760,14 +761,14 @@ export class Player {
     }
 
     if (headId === 'cap') {
-      const capMat = flatMat(0x1c1917);
+      const capMat = headMat(0x1c1917);
       const capCrown = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.12, 0.33), capMat);
       capCrown.position.set(0, 0.17, 0);
       const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.035, 0.18), capMat);
       capBrim.position.set(0, 0.12, -0.2);
       headGroup.add(capCrown, capBrim);
     } else if (headId === 'police_hat') {
-      const hatMat = flatMat(0x172554);
+      const hatMat = headMat(0x172554);
       const brimMat = flatMat(0x09090b);
       const crown = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.13, 0.35), hatMat);
       crown.position.set(0, 0.19, 0);
@@ -777,14 +778,14 @@ export class Player {
       badge.position.set(0, 0.19, -0.18);
       headGroup.add(crown, brim, badge);
     } else if (headId === 'army_helmet') {
-      const helmMat = flatMat(0x3f5327);
+      const helmMat = headMat(0x3f5327);
       const dome = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, 0.36), helmMat);
       dome.position.set(0, 0.13, 0.01);
       const strap = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.04, 0.33), flatMat(0x273517));
       strap.position.set(0, 0.05, 0);
       headGroup.add(dome, strap);
     } else if (headId === 'ski_mask' || headId === 'skull_mask') {
-      const maskMat = flatMat(0x111827);
+      const maskMat = headMat(0x111827);
       const hood = new THREE.Mesh(new THREE.BoxGeometry(0.336, 0.344, 0.336), maskMat);
       headGroup.add(hood);
       // Abertura dos olhos
@@ -800,7 +801,7 @@ export class Player {
         headGroup.add(nose, jaw);
       }
     } else if (headId === 'gas_mask') {
-      const gmMat = flatMat(0x1f2937);
+      const gmMat = headMat(0x1f2937);
       const shell = new THREE.Mesh(new THREE.BoxGeometry(0.336, 0.334, 0.336), gmMat);
       const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.04), flatMat(0x0ea5e9, false));
       visor.position.set(0, 0.04, -0.168);
@@ -813,7 +814,7 @@ export class Player {
       filterR.position.x = 0.11;
       headGroup.add(shell, visor, snout, filterL, filterR);
     } else if (headId === 'chicken_head') {
-      const featherMat = flatMat(0xfacc15);
+      const featherMat = headMat(0xfacc15);
       const crestMat = flatMat(0xdc2626);
       const beakMat = flatMat(0xf97316);
       const hood = new THREE.Mesh(new THREE.BoxGeometry(0.334, 0.344, 0.334), featherMat);
@@ -829,7 +830,7 @@ export class Player {
       cEyeR.position.x = 0.08;
       headGroup.add(hood, crest, beak, wattle, cEyeL, cEyeR);
     } else if (headId === 'top_hat') {
-      const hatMat = flatMat(0x09090b);
+      const hatMat = headMat(0x09090b);
       const brim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), hatMat);
       brim.position.set(0, 0.16, 0);
       const cyl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.28), hatMat);
@@ -838,7 +839,7 @@ export class Player {
       ribbon.position.set(0, 0.2, 0);
       headGroup.add(brim, cyl, ribbon);
     } else if (headId === 'jason_mask') {
-      const maskWhite = flatMat(0xe7e5e4);
+      const maskWhite = headMat(0xe7e5e4);
       const redMark = flatMat(0xdc2626);
       const darkHole = flatMat(0x09090b, false);
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.33, 0.04), maskWhite);
@@ -857,7 +858,7 @@ export class Player {
       strap.position.set(0, 0.03, 0);
       headGroup.add(plate, eyeL, eyeR, topRed, cheekRedL, cheekRedR, strap);
     } else if (headId === 'heisenberg_hat') {
-      const hatMat = flatMat(0x111827);
+      const hatMat = headMat(0x111827);
       const brim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.035, 0.42), hatMat);
       brim.position.set(0, 0.15, 0);
       const crown = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.13, 0.29), hatMat);
@@ -866,7 +867,7 @@ export class Player {
       band.position.set(0, 0.175, 0);
       headGroup.add(brim, crown, band);
     } else if (headId === 't800_head') {
-      const chromeMat = flatMat(0x94a3b8);
+      const chromeMat = headMat(0x94a3b8);
       const darkSocket = flatMat(0x0f172a, false);
       const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
       const chromeHalf = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.342, 0.326), chromeMat);
@@ -881,6 +882,12 @@ export class Player {
       const cheekPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), chromeMat);
       cheekPiston.position.set(0.145, -0.05, -0.145);
       headGroup.add(chromeHalf, eyeSocket, redEye, metalTeeth, cheekPiston);
+    } else if (headId === 'headphones') {
+      addHeadphones(headGroup, flatMat, pieceColor(colors, 'headgear'));
+    } else if (headId === 'bandana') {
+      addBandana(headGroup, flatMat, pieceColor(colors, 'headgear'));
+    } else if (headId === 'bear_beanie') {
+      addBearBeanie(headGroup, flatMat, pieceColor(colors, 'headgear'));
     }
 
     // ---- Acessórios de Rosto: Barbas, Bigode, Tapa-Olho e Óculos Escuros ----
@@ -896,7 +903,7 @@ export class Player {
       const hasGoatee = faceId === 'goatee_glasses';
 
       if (hasSunglasses || hasAviator) {
-        const frameMat = flatMat(hasAviator ? 0xeab308 : 0x09090b);
+        const frameMat = flatMat(pieceColor(colors, 'face', hasAviator ? 0xeab308 : 0x09090b));
         const lensMat = flatMat(0x0f172a, false);
         const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.02), frameMat);
         bridge.position.set(0, 0.046, -0.16);
@@ -912,7 +919,8 @@ export class Player {
       }
 
       if (hasEyepatch) {
-        const patchMat = flatMat(0x09090b);
+        // No combo, a cor é da barba; sozinho, o tapa-olho é a peça principal.
+        const patchMat = flatMat(faceId === 'eyepatch' ? pieceColor(colors, 'face', 0x09090b) : 0x09090b);
         const patch = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.03), patchMat);
         patch.position.set(-0.07, 0.025, -0.168);
         const strap = new THREE.Mesh(new THREE.BoxGeometry(0.328, 0.024, 0.328), patchMat);
@@ -921,7 +929,10 @@ export class Player {
         headGroup.add(patch, strap);
       }
 
-      const beardMat = flatMat(0x2b1d12);
+      // A máscara do Jason cobre a armação; só sobrariam pontas das hastes nas laterais.
+      if (faceId === 'round_glasses' && headId !== 'jason_mask') addRoundGlasses(headGroup, flatMat, pieceColor(colors, 'face'));
+
+      const beardMat = flatMat(pieceColor(colors, 'face', 0x2b1d12));
       if (hasMustache) {
         const stache = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.035), beardMat);
         stache.position.set(0, -0.055, -0.162);
@@ -1033,14 +1044,14 @@ export class Player {
         disposeVisualTree(this.viewmodelWeapon);
       }
       this.viewmodelWeapon = buildWeaponMesh(weaponId);
-      const reloadVisual = createReloadVisual(weaponId, COSMETICS.skinTones[this.appearance.skinTone].color);
+      const reloadVisual = createReloadVisual(weaponId, this._handColor());
       if (reloadVisual) {
         this.viewmodelWeapon.userData.reloadVisual = reloadVisual;
         this.viewmodelWeapon.add(reloadVisual);
       }
       if (weaponId === 'throwing_knives') {
         const grip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.145, 0.27),
-          flatMat(COSMETICS.skinTones[this.appearance.skinTone].color));
+          flatMat(this._handColor()));
         grip.position.set(0, 0.01, -0.095);
         this.viewmodelWeapon.add(grip);
       }

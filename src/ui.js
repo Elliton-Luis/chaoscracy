@@ -15,10 +15,15 @@ import { describeTeamResult, groupByTeam, localTeamOf } from './team_view.js';
 import { appendLobbyTeams, appendTeamTable, paintTeamText, readTeamChoice, renderHudTeamScore, renderTeamMenu,
   savedTeamChoice } from './team_screens.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
+import { normalizeAppearance } from './appearance.js';
+import { renderColorRows } from './color_row.js';
+import { pieceHex } from './piece_colors.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
 // Texto original de cada tecla que mostra o aviso de cópia
 const copyFeedback = new WeakMap();
+
+const WATCH_DELAY_MS = 1500;
 
 export class UI {
   constructor() {
@@ -155,6 +160,7 @@ export class UI {
       customizeOverlay: document.getElementById('customize-overlay'),
       custPreviewStage: document.getElementById('cust-preview-stage'),
       custCosmeticNote: document.getElementById('cust-cosmetic-note'),
+      custColors: document.getElementById('cust-colors'),
       btnPreviewAutoSpin: document.getElementById('btn-preview-autospin'),
       custTabs: document.getElementById('cust-tabs'),
       custGrid: document.getElementById('cust-grid'),
@@ -235,13 +241,7 @@ export class UI {
     this._currentRoomCode = '';
     const saved = this._loadProfile();
     this.selectedSkin = saved.skinId || 'urbano';
-    this.selectedAppearance = {
-      outfit: COSMETICS.outfits[saved.appearance?.outfit] ? saved.appearance.outfit : DEFAULT_APPEARANCE.outfit,
-      headgear: COSMETICS.headgears[saved.appearance?.headgear] ? saved.appearance.headgear : DEFAULT_APPEARANCE.headgear,
-      vest: COSMETICS.vests[saved.appearance?.vest] ? saved.appearance.vest : DEFAULT_APPEARANCE.vest,
-      face: COSMETICS.faces[saved.appearance?.face] ? saved.appearance.face : DEFAULT_APPEARANCE.face,
-      skinTone: COSMETICS.skinTones[saved.appearance?.skinTone] ? saved.appearance.skinTone : DEFAULT_APPEARANCE.skinTone,
-    };
+    this.selectedAppearance = normalizeAppearance(saved.appearance);
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
     this.selectedWeapon = WEAPON_CATEGORIES.primary.includes(saved.weaponId) ? saved.weaponId : 'ak47';
     this.selectedLoadout = {
@@ -549,11 +549,13 @@ export class UI {
     const head = COSMETICS.headgears[this.selectedAppearance.headgear] || COSMETICS.headgears.none;
     const face = COSMETICS.faces[this.selectedAppearance.face] || COSMETICS.faces.none;
     const vest = COSMETICS.vests[this.selectedAppearance.vest] || COSMETICS.vests.none;
+    const pants = COSMETICS.pants[this.selectedAppearance.pants] || COSMETICS.pants.none;
     this.el.menuSelectedOutfitName.textContent = outfit.name;
-    const extras = [head.id !== 'none' ? head.name : null, face.id !== 'none' ? face.name : null, vest.id !== 'none' ? vest.name : null].filter(Boolean);
+    const extras = [pants.id !== 'none' ? pants.name : null, head.id !== 'none' ? head.name : null, face.id !== 'none' ? face.name : null, vest.id !== 'none' ? vest.name : null].filter(Boolean);
     this.el.menuSelectedOutfitDesc.textContent = extras.length > 0 ? extras.join(' · ') : 'Visual padrão';
     if (this.el.menuSelectedOutfitImg) {
-      this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent');
+      this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent',
+        this.selectedAppearance.colors);
     }
   }
 
@@ -564,10 +566,12 @@ export class UI {
     this.el.custCosmeticNote?.classList.toggle('hidden', tab !== 'vest');
     const mapKey =
       tab === 'outfit' ? 'outfits' :
+      tab === 'pants' ? 'pants' :
       tab === 'headgear' ? 'headgears' :
       tab === 'face' ? 'faces' :
       tab === 'vest' ? 'vests' : 'skinTones';
     const items = Object.values(COSMETICS[mapKey] || {});
+    if (this.el.custColors) renderColorRows(this.el.custColors, tab, this.selectedAppearance);
 
     for (const item of items) {
       const active = this.selectedAppearance[tab] === item.id;
@@ -576,7 +580,8 @@ export class UI {
       btn.className = `cust-card${active ? ' selected' : ''}`;
       btn.dataset.custValue = item.id;
 
-      const iconUrl = createCosmeticIconDataURL(tab, item.id, item.previewColor || item.hex || '#64748b', 'transparent');
+      const iconUrl = createCosmeticIconDataURL(tab, item.id, item.previewColor || item.hex || '#64748b',
+        'transparent', active ? this.selectedAppearance.colors : null);
       if (iconUrl) {
         const img = document.createElement('img');
         img.className = 'cust-icon';
@@ -655,6 +660,13 @@ export class UI {
       radio.addEventListener('change', rememberChoice);
     }
     this._updateMatchSummaries();
+  }
+
+  _applyAppearanceChange() {
+    this._saveProfile();
+    this._updateMenuAppearanceLabel();
+    this._renderCustomizeGrid();
+    if (this._onAppearanceChange) this._onAppearanceChange(this.selectedAppearance);
   }
 
   showCustomize() {
@@ -747,10 +759,18 @@ export class UI {
         ...this.selectedAppearance,
         [this._custTab]: card.dataset.custValue,
       };
-      this._saveProfile();
-      this._updateMenuAppearanceLabel();
-      this._renderCustomizeGrid();
-      if (this._onAppearanceChange) this._onAppearanceChange(this.selectedAppearance);
+      this._applyAppearanceChange();
+    });
+
+    this.el.custColors?.addEventListener('click', (e) => {
+      const swatch = e.target.closest('[data-color-slot]');
+      if (!swatch || swatch.disabled) return;
+      const { colorSlot, colorValue } = swatch.dataset;
+      this.selectedAppearance = {
+        ...this.selectedAppearance,
+        colors: { ...this.selectedAppearance.colors, [colorSlot]: colorValue },
+      };
+      this._applyAppearanceChange();
     });
 
     // Arrastar com mouse/toque ou scroll no palco de preview 3D para girar 360° à vontade
@@ -1421,15 +1441,15 @@ export class UI {
   }
 
   _createLobbyRow(p, localId, hostId) {
-    const app = p.appearance || DEFAULT_APPEARANCE;
-    const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+    const app = normalizeAppearance(p.appearance);
+    const outfit = COSMETICS.outfits[app.outfit];
 
     const row = document.createElement('div');
     row.className = `lobby-player-row${p.id === localId ? ' is-local' : ''}`;
 
     const icon = document.createElement('img');
     icon.className = 'lobby-player-icon';
-    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent');
+    icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, 'transparent', app.colors);
     icon.alt = p.name;
 
     const name = document.createElement('strong');
@@ -2174,11 +2194,11 @@ export class UI {
     const item = document.createElement('div');
     item.className = `kill-item ${joined ? 'kill-join' : 'kill-leave'}`;
 
-    const app = appearance || DEFAULT_APPEARANCE;
-    const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+    const app = normalizeAppearance(appearance);
+    const outfit = COSMETICS.outfits[app.outfit];
     const img = document.createElement('img');
     img.className = 'kill-join-icon';
-    img.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+    img.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor, undefined, app.colors);
     img.alt = playerName;
 
     const strong = document.createElement('strong');
@@ -2316,27 +2336,36 @@ export class UI {
       const tone = COSMETICS.skinTones[app.skinTone] || COSMETICS.skinTones.medio;
       const toHex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
       const headId = app.headgear || 'none';
+      const headHex = (original) => pieceHex(app.colors, 'headgear', original);
       const skinHex =
         headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask'
-          ? '#111827'
+          ? headHex('#111827')
           : headId === 'jason_mask'
-            ? '#e7e5e4'
+            ? headHex('#e7e5e4')
             : headId === 't800_head'
-              ? '#94a3b8'
-              : headId === 'chicken_head' || outfit.isChicken
-                ? '#facc15'
-                : tone.hex;
+              ? headHex('#94a3b8')
+              : headId === 'chicken_head'
+                ? headHex('#facc15')
+                : outfit.isChicken
+                  ? '#facc15'
+                  : pieceHex(app.colors, 'skin', tone.hex);
       const topHex =
         headId === 'chicken_head' || headId === 'jason_mask' || headId === 't800_head'
           ? '#dc2626'
           : headId === 'police_hat'
-            ? '#172554'
+            ? headHex('#172554')
             : headId === 'army_helmet'
-              ? '#3f5327'
+              ? headHex('#3f5327')
               : headId === 'top_hat' || headId === 'cap' || headId === 'heisenberg_hat'
-                ? '#09090b'
-                : toHex(outfit.hairColor ?? 0x2b2118);
-      const accentHex = outfit.previewColor || '#64748b';
+                ? headHex('#09090b')
+                : headId === 'bandana'
+                  ? headHex('#14b8a6')
+                  : headId === 'headphones'
+                    ? headHex('#f97316')
+                    : headId === 'bear_beanie'
+                      ? headHex('#eadfc8')
+                      : pieceHex(app.colors, 'hair', toHex(outfit.hairColor ?? 0x2b2118));
+      const accentHex = pieceHex(app.colors, 'outfit', outfit.previewColor || '#64748b');
 
       const head = document.createElement('div');
       head.className = 'online-head';
