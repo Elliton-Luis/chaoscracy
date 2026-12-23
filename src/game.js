@@ -11,6 +11,7 @@ import { PracticeChallenges } from './practice_challenges.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
 import { ObjectiveController } from './objective_controller.js';
 import { CoupController } from './coup_controller.js';
+import { admitGoldenStrike, countsAsHit, findGoldenBurstHits, resolveGoldenBurst, spawnGoldenBurst } from './golden_sword.js';
 import { TeamController } from './team_controller.js';
 import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
@@ -3187,7 +3188,7 @@ export class Game {
     if (!this.isHost) {
       // Efeito que chega depois da morte do alvo não deixa marca nem faísca.
       if (this.players.get(msg.playerId)?.alive === false) return;
-      if (['arc', 'mark', 'spring'].includes(msg.kind)) this._applyWeaponEffect(msg);
+      if (['arc', 'mark', 'spring', 'skill_cooldown'].includes(msg.kind)) this._applyWeaponEffect(msg);
       else this._applyOddWeaponEffect(msg);
       return;
     }
@@ -3201,7 +3202,9 @@ export class Game {
   }
 
   _applyWeaponEffect(msg) {
-    if (msg.kind === 'arc') {
+    if (msg.kind === 'skill_cooldown') {
+      if (msg.playerId === this.localPlayer?.id) this._skillCooldowns.set(msg.weaponId, msg.cooldownMs / 1000);
+    } else if (msg.kind === 'arc') {
       this.world.addTracer(msg.from, msg.to, WEAPONS.arc_carbine.tracerColor, 0.22, 100);
     } else if (msg.kind === 'mark') {
       const target = this.players.get(msg.playerId);
@@ -4968,7 +4971,7 @@ export class Game {
     local.spawnProtectionTimer = 0;
 
     const isHeavy = cfg.swingType === 'heavy';
-    local.triggerMeleeSwing(cfg.swingType, isSkill);
+    local.triggerMeleeSwing((isSkill && skill.swingType) || cfg.swingType, isSkill);
     this._revealBlinking(local);
     this._cameraKick = Math.min(0.1, this._cameraKick + (cfg.cameraKick || 0.02) * (isSkill ? 1.5 : 1));
 
@@ -5040,10 +5043,12 @@ export class Game {
 
     // Detecção de alvos atingidos (cone frontal ou 360° em área)
     const isAoE = isSkill && (skill.type === 'ground_slam' || skill.type === 'reap_spin');
+    // O poder da Lasca acha os alvos com a mesma conta do host.
+    const isBurst = isSkill && skill.type === 'golden_burst';
     const maxRange = isSkill ? (skill.radius || skill.range || cfg.range) : cfg.range;
-    const hits = [];
+    const hits = isBurst ? findGoldenBurstHits(skill, local, this.players, this.world.getColliders()) : [];
 
-    for (const target of (utilityOnly || (isSkill && skill.type === 'guard') ? [] : this.players.values())) {
+    for (const target of (utilityOnly || isBurst || (isSkill && skill.type === 'guard') ? [] : this.players.values())) {
       if (target.isLocal || !target.alive) continue;
 
       const dx = target.x - local.x;
@@ -5051,7 +5056,8 @@ export class Game {
       const dz = target.z - local.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist > maxRange + 0.35) continue;
-      if ((cfg.category || (isSkill && skill.type === 'spring_launch')) && !hasLineOfSight(local.x, local.y + 0.85, local.z,
+      if (cfg.hostChecksReach && areAllies(local, target)) continue;
+      if ((cfg.category || cfg.hostChecksReach || (isSkill && skill.type === 'spring_launch')) && !hasLineOfSight(local.x, local.y + 0.85, local.z,
         target.x, target.y + 0.85, target.z, this.world.getColliders())) continue;
 
       if (!isAoE) {
@@ -5084,7 +5090,7 @@ export class Game {
     // Detecção de corte ou amasso em paredes / obstáculos / chão
     let wallImpact = null;
     const markType = cfg.meleeMark ?? (cfg.id === 'sledgehammer' ? 'dent' : cfg.id === 'spear' ? 'pierce' : 'slash');
-    if (isSkill && skill.type === 'ground_slam') {
+    if (isSkill && (skill.type === 'ground_slam' || skill.type === 'golden_burst')) {
       wallImpact = {
         point: { x: local.x, y: local.y + 0.02, z: local.z },
         normal: { x: 0, y: 1, z: 0 },
@@ -5139,6 +5145,8 @@ export class Game {
           }
           if (connected) break;
         }
+      } else if (isBurst) {
+        connected = hits.some((hit) => countsAsHit(this.players.get(hit.victimId)));
       } else if (['reap_spin', 'execute_cleave', 'ground_slam'].includes(skill.type)) {
         connected = hits.length > 0;
       }
@@ -5194,6 +5202,8 @@ export class Game {
       });
     } else if (['guard', 'recover', 'mobility', 'umbrella', 'foam', 'parry'].includes(skill.type)) {
       this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.8, z: attacker.z }, 1.25, skill.color);
+    } else if (skill.type === 'golden_burst') {
+      spawnGoldenBurst(this.world, attacker, skill);
     } else if (skill.type === 'ground_slam') {
       // Onda de choque da Marreta: fumaça suave + faíscas em anel no chão
       const center = { x: attacker.x, y: attacker.y + 0.15, z: attacker.z };
@@ -5242,8 +5252,11 @@ export class Game {
     const cfg = WEAPONS[msg.weaponId];
     if (!cfg?.melee || !this._allowsChaosWeapon(cfg.id, attackerId) || (this.isHost && attacker.weaponId !== cfg.id)) return;
 
+    // Golpe recusado pelo host não vale nem aparece para os outros.
+    if (this.isHost && cfg.hostChecksReach && !admitGoldenStrike(this, attacker, cfg, Boolean(msg.isSkill))) return;
+
     attacker.spawnProtectionTimer = 0;
-    attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
+    attacker.triggerMeleeSwing((msg.isSkill && cfg.skill?.swingType) || cfg.swingType, Boolean(msg.isSkill));
     this._revealBlinking(attacker);
 
     if (cfg.soundProfile === 'chainsaw') {
@@ -5274,6 +5287,10 @@ export class Game {
     const skill = cfg.skill;
     if (isSkill && !skill) return;
     const strikeId = ++this._strikeSeq;
+    if (isSkill && skill.type === 'golden_burst') {
+      resolveGoldenBurst(this, attacker, cfg, strikeId);
+      return;
+    }
     if (isSkill && (cfg.id === 'guard_blade' || skill.type === 'spring_launch')) {
       if ((attacker.abilityReadyAt.get(cfg.id) ?? 0) > this._gameTimeMs) return;
       attacker.abilityReadyAt.set(cfg.id, this._gameTimeMs + skill.cooldown * 1000);
@@ -5341,7 +5358,7 @@ export class Game {
     for (const h of hits) {
       const victim = this.players.get(h.victimId);
       if (!victim || !victim.alive || victim.id === attackerId || areAllies(attacker, victim)) continue;
-      if (cfg.category) {
+      if (cfg.category || cfg.hostChecksReach) {
         if (seen.has(victim.id) || Math.hypot(attacker.x - victim.x, attacker.y - victim.y, attacker.z - victim.z) > maxRange + 0.75 ||
           !hasLineOfSight(attacker.x, attacker.y + 0.85, attacker.z, victim.x, victim.y + 0.85, victim.z, this.world.getColliders())) continue;
         seen.add(victim.id);

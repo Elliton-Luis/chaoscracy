@@ -234,7 +234,7 @@ const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   flatShading: true,
 });
 
-const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'machete', 'baseball_bat', 'crowbar', 'spring_staff', 'throwing_knives']);
+const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'golden_sword', 'scythe', 'spear', 'machete', 'baseball_bat', 'crowbar', 'spring_staff', 'throwing_knives']);
 const glueRingGeo = new THREE.RingGeometry(0.31, 0.48, 18);
 const glueRingMat = new THREE.MeshBasicMaterial({ color: 0xb6ff36, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
 const umbrellaCanopyGeo = new THREE.ConeGeometry(0.64, 0.27, 8, 1, true).toNonIndexed();

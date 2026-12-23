@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { ODD_WEAPON_ART } from './odd_weapon_art.js';
+import { drawGoldenSword } from './golden_sword.js';
 import { COSMETICS } from './config.js';
 import { pantsDetailColor, paintOutfit, pieceHex } from './piece_colors.js';
 import { mulberry32 } from './seeded_random.js';
@@ -693,7 +694,9 @@ function drawWeaponPixelArt64(weaponId) {
     ODD_WEAPON_ART[weaponId](px);
     return c;
   }
-  if (weaponId === 'shotgun') {
+  if (weaponId === 'golden_sword') {
+    drawGoldenSword(px);
+  } else if (weaponId === 'shotgun') {
     // Escopeta 64px: coronha de madeira, receptor metálico, cano + tubo inferior, telha de madeira
     // Coronha
     px(2, 18, 12, 7, '#7c4a26');
@@ -1198,7 +1201,8 @@ export function createExtrudedWeaponGeometry(weaponId) {
   // Escala em metros: 64px ≈ 0.78m de comprimento (armas longas um pouco maiores)
   const scaleMult =
     weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'wind_launcher' || weaponId === 'sniper' ||
-    weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana' || weaponId === 'minigun'
+    weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana' || weaponId === 'minigun' ||
+    weaponId === 'golden_sword'
       ? 1.25
       : weaponId === 'knife' || weaponId === 'pistol9mm' || weaponId === 'revolver' || weaponId === 'deagle'
       ? 0.76
@@ -1209,7 +1213,7 @@ export function createExtrudedWeaponGeometry(weaponId) {
   const halfDepth =
     weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'wind_launcher' || weaponId === 'sledgehammer' || weaponId === 'minigun'
       ? 0.052
-      : weaponId === 'knife' || weaponId === 'katana'
+      : weaponId === 'knife' || weaponId === 'katana' || weaponId === 'golden_sword'
       ? 0.018
       : weaponId === 'pistol9mm' || weaponId === 'revolver' || weaponId === 'deagle'
       ? 0.024
