@@ -7,6 +7,7 @@ import { createRoomInviteUrl, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { describeObjectiveStatus, MATCH_OBJECTIVES, rankMatchPlayers } from './match_objectives.js';
 import { MenuSteps } from './menu_steps.js';
+import { NextMatchView } from './next_match_view.js';
 import { applyMenuTextures } from './menu_textures.js';
 import { normalizeMenuTheme } from './menu_theme.js';
 import { createPixelEmoji } from './pixel_emoji.js';
@@ -233,7 +234,10 @@ export class UI {
       matchEndStatus: document.getElementById('match-end-status'),
       btnMatchRematch: document.getElementById('btn-match-rematch'),
       btnMatchEndLeave: document.getElementById('btn-match-end-leave'),
+      btnMatchPlayAgain: document.getElementById('btn-match-play-again'),
+      nextMatchPanel: document.getElementById('next-match-panel'),
     };
+    this.nextMatch = new NextMatchView(this.el.nextMatchPanel, this.el.btnMatchPlayAgain);
 
     this._hitmarkerTimeout = null;
     this._comboTimeout = null;
@@ -908,6 +912,8 @@ export class UI {
     onLobbyLeave,
     onMatchDurationChange,
     onMatchRematch,
+    onCastNextMatch,
+    onPlayAgain,
     onResume,
     onLeave,
     onToggleMusic,
@@ -966,6 +972,7 @@ export class UI {
     this.el.btnLobbyLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
     this.el.btnVoteLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
     this.el.btnMatchRematch?.addEventListener('click', () => onMatchRematch && onMatchRematch());
+    this.nextMatch.bind({ onChoose: onCastNextMatch, onPlayAgain });
     this.el.btnMatchEndLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
     this.el.btnLobbyCopyCode?.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.lobbyStatus, 'Código copiado!');
@@ -1938,8 +1945,8 @@ export class UI {
       let reason = winnerId ? 'Gun Game concluído!' : 'Tempo esgotado!';
       if (objective === 'coup') reason = 'Golpe de Estado concluído!';
       this.el.matchEndStatus.textContent = isHost
-        ? `${reason} Clique em Votar Mapa para votar o próximo mapa.`
-        : `${reason} Aguardando o Host iniciar a próxima partida...`;
+        ? `${reason} Vote na próxima partida. Começar agora encerra a votação.`
+        : `${reason} Vote na próxima partida.`;
     }
   }
 
@@ -1948,6 +1955,10 @@ export class UI {
       .map((group) => ({ ...group, points: teamResult.points[group.team] }));
     groups.sort((a, b) => Number(b.team === teamResult.winnerTeam) - Number(a.team === teamResult.winnerTeam));
     appendTeamTable(this.el.matchEndBody, list, groups, this.teamState, columnCount, createRow);
+  }
+
+  showHostLeft() {
+    if (this.el.matchEndStatus) this.el.matchEndStatus.textContent = 'O host saiu.';
   }
 
   hideMatchEnd() {

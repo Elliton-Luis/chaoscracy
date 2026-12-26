@@ -1224,6 +1224,8 @@ test('lança, mola, desentupidor e revanche pós-partida funcionam conforme espe
     _lobbyPhase: null,
     _lobbyPlayers: new Map(),
     _mapVotes: new Map(),
+    nextMatch: new Proxy({}, { get: () => () => {} }),
+    mapData: { id: 'arena_01' },
     _ruleRound: { reset: () => {} },
     _ruleRequestCooldowns: new Map(),
     _applyChaosEffects: () => {},

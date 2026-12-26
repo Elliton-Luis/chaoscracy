@@ -1,5 +1,5 @@
 import { MSG } from './network/protocol.js';
-import { areAllies, normalizeTeamSettings, TeamMatch } from './teams.js';
+import { areAllies, normalizeTeamSettings, TEAM_ONLY_OBJECTIVES, TEAM_SIZES, TeamMatch } from './teams.js';
 
 const LOCK_COUNTS_AT_SEC = 60;
 const KILL_POINTS = 1;
@@ -19,7 +19,33 @@ export class TeamController {
     this.apply(this.match.snapshot());
   }
 
+  // Modo novo na mesma sala: os times ficam guardados enquanto o modo não os aceita.
+  retarget(objective, playerIds) {
+    const needsTeams = TEAM_ONLY_OBJECTIVES.includes(objective);
+    let previous = this.match ?? this.benched;
+    // Time que o Golpe criou numa sala livre acaba junto com o Golpe.
+    if (previous?.madeForCoup && !needsTeams) previous = null;
+    const size = TEAM_SIZES.find((option) => option >= (previous?.size ?? 0) && option * 2 >= playerIds.length);
+    const settings = size && (previous || needsTeams)
+      ? normalizeTeamSettings(objective, { size, colorId: previous?.colorId }) : null;
+    if (!settings) {
+      this.match = null;
+      this.benched = previous;
+      this.apply(null);
+      return;
+    }
+    this.match = previous ?? Object.assign(new TeamMatch(settings), { madeForCoup: true });
+    this.benched = null;
+    this.match.size = settings.size;
+    for (const id of [...this.match.members.keys()]) {
+      if (!playerIds.includes(id)) this.match.leave(id);
+    }
+    for (const id of playerIds) this.match.join(id);
+    this.publish();
+  }
+
   clear() {
+    this.benched = null;
     this.match = null;
     this.apply(null);
   }

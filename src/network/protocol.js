@@ -46,6 +46,8 @@ export const MSG = {
   PARTY_METEOR: 'party_meteor',
   COUP_STATE: 'coup_state',
   COUP_USE: 'coup_use',
+  NEXT_MATCH_CAST: 'next_match_cast',
+  NEXT_MATCH_STATE: 'next_match_state',
 };
 
 export const ROOM_MODES = {

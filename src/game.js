@@ -14,6 +14,7 @@ import { ObjectiveController } from './objective_controller.js';
 import { CoupController } from './coup_controller.js';
 import { admitGoldenStrike, countsAsHit, findGoldenBurstHits, resolveGoldenBurst, spawnGoldenBurst } from './golden_sword.js';
 import { TeamController } from './team_controller.js';
+import { NextMatchController } from './next_match_controller.js';
 import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
 import { applyNearMiss } from './near_miss.js';
@@ -29,7 +30,7 @@ import { UI } from './ui.js';
 import { MenuTheme, normalizeMenuTheme } from './menu_theme.js';
 import { InviteEntry } from './invite_entry.js';
 import { PeerNetwork } from './network/peer.js';
-import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
+import { MSG, ROOM_MODES, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
 import { CHAOS_RULES, DEFAULT_CHAOS_INTERVAL_SECONDS, getChaosEffects, normalizeChaosIntervalSeconds, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound, TEST_RULE_IDS } from './rule_vote.js';
 
@@ -39,6 +40,7 @@ const TEAM_NOTICE_MS = 4000;
 const EVENTS_WITHOUT_WORLD = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.LOBBY_STATE, MSG.LOBBY_TO_VOTE, MSG.MATCH_START, MSG.MATCH_END, MSG.MAP_CHANGE,
   MSG.MAP_VOTE_START, MSG.MAP_VOTE_CAST, MSG.MAP_VOTE_STATE, MSG.TEAM_STATE, MSG.ROOM_FULL, MSG.PING, MSG.PONG,
+  MSG.NEXT_MATCH_CAST, MSG.NEXT_MATCH_STATE,
 ]);
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
@@ -182,6 +184,7 @@ export class Game {
     this.audio = new AudioEngine();
     this.ui = new UI();
     this.invite = new InviteEntry({ ui: this.ui, location: window.location, history: window.history });
+    this.nextMatch = new NextMatchController(this);
     this.net = new PeerNetwork();
     this.interpolator = new StateInterpolator();
     this.syncScheduler = new SyncScheduler();
@@ -228,6 +231,7 @@ export class Game {
     this._lobbyPlayers = new Map();
     this._hostId = null;
     this._roomCode = '';
+    this._previousMapId = null;
     this._matchDurationMin = 5;
     this._matchRemainingSec = 300;
     this._matchEnded = false;
@@ -395,11 +399,9 @@ export class Game {
           this._hostBroadcastLobbyState();
         }
       },
-      onMatchRematch: () => {
-        if (this.isHost && this._matchEnded) {
-          this._hostRematchToMapVote();
-        }
-      },
+      onMatchRematch: () => this.nextMatch.startNow(),
+      onCastNextMatch: (choice) => this.nextMatch.cast(choice),
+      onPlayAgain: () => this.nextMatch.playAgain(),
       onResume: () => {
         this.ui.setPaused(false);
         this.input.requestPointerLock();
@@ -760,6 +762,7 @@ export class Game {
       this._lobbyPhase = 'waiting';
       this._lobbyPlayers.clear();
       this._mapVotes.clear();
+      this._previousMapId = null;
       this._localPendingInfo = {
         localId: peerId,
         playerName: name,
@@ -846,6 +849,7 @@ export class Game {
     if (!this.isHost || !this._lobbyPhase) return;
     const payload = {
       type: MSG.LOBBY_STATE,
+      roomMode: this._roomMode,
       objective: this._matchObjective,
       teams: this.teamState ?? null,
       hostId: this._hostId,
@@ -878,6 +882,7 @@ export class Game {
     this._hostStartMapVote();
     this.net.broadcastEvent({
       type: MSG.LOBBY_TO_VOTE,
+      roomMode: this._roomMode,
       teams: this.teamState ?? null,
       remaining: this._mapVoteTimer,
       votes: Object.fromEntries(this._mapVotes.entries()),
@@ -895,6 +900,7 @@ export class Game {
     this._mapVoteOpen = false;
     this._mapVoteTimer = 0;
     this._mapVotes.clear();
+    this.nextMatch.reset();
     this.ui.hideLobby();
     this.ui.hideMatchEnd();
     this.ui.setMapVoteVisible(false, true);
@@ -959,7 +965,7 @@ export class Game {
     this._lobbyPhase = null; // null | 'waiting' | 'voting'
     this._lobbyPlayers = new Map();
     this._hostId = null;
-    this._roomCode = '';
+    this._roomCode = roomCode;
     this._matchEnded = false;
     this._localPendingInfo = null;
     this._previewPlayer = null;
@@ -1168,7 +1174,8 @@ export class Game {
   }
 
   _hostStartMapVote() {
-    if (!this.isHost) return;
+    // No fim da partida quem vota é a votação da próxima: nunca as duas.
+    if (!this.isHost || (this.inMatch && this._matchEnded)) return;
     this._mapVoteActive = true;
     this._mapVoteTimer = 25.0;
     this._mapVotes.clear();
@@ -1265,38 +1272,43 @@ export class Game {
     let targetMapId = winnerChoice;
     if (winnerChoice === 'random' || !MAPS[winnerChoice]) {
       wasRandom = true;
-      const others = this.inMatch
-        ? PLAYABLE_MAP_IDS.filter((id) => id !== this.mapData?.id)
-        : PLAYABLE_MAP_IDS;
+      const playedMapId = this.inMatch ? this.mapData?.id : this._previousMapId;
+      const others = PLAYABLE_MAP_IDS.filter((id) => id !== playedMapId);
       const pool = others.length > 0 ? others : PLAYABLE_MAP_IDS;
       targetMapId = pool[Math.floor(Math.random() * pool.length)];
     }
 
     this._mapVotes.clear();
     if (this._lobbyPhase === 'voting') {
-      this.teams.balance();
-      const playersList = [...this._lobbyPlayers.values()];
-      const startMsg = {
-        type: MSG.MATCH_START,
-        teams: this.teamState ?? null,
-        objective: this._matchObjective,
-        mapId: targetMapId,
-        wasRandom,
-        matchMinutes: this._matchDurationMin,
-        players: playersList,
-      };
-      this._startMatchFromLobby(targetMapId, wasRandom, playersList, this._matchDurationMin);
-      this.net.broadcastEvent(startMsg);
-      this._hostStartRuleVote();
+      this._hostStartLobbyMatch(targetMapId, wasRandom);
       return;
     }
 
     this.teams.restart();
     this.teams.balance();
     const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom, matchMinutes: this._matchDurationMin,
-      teams: this.teamState ?? null };
+      roomMode: this._roomMode, teams: this.teamState ?? null };
     this._applyMapChange(targetMapId, wasRandom, this._matchDurationMin);
     this.net.broadcastEvent(msg);
+    this._hostStartRuleVote();
+  }
+
+  _hostStartLobbyMatch(mapId, wasRandom) {
+    this.teams.balance();
+    const players = [...this._lobbyPlayers.values()];
+    const startMsg = {
+      type: MSG.MATCH_START,
+      roomMode: this._roomMode,
+      teams: this.teamState ?? null,
+      objective: this._matchObjective,
+      mapId,
+      wasRandom,
+      matchMinutes: this._matchDurationMin,
+      players,
+    };
+    this._previousMapId = null;
+    this._startMatchFromLobby(mapId, wasRandom, players, this._matchDurationMin);
+    this.net.broadcastEvent(startMsg);
     this._hostStartRuleVote();
   }
 
@@ -1502,6 +1514,7 @@ export class Game {
     const msg = { type: MSG.MATCH_END, rankings, winnerId, teamResult };
     this._applyMatchEnd(rankings, winnerId, teamResult);
     this.net.broadcastEvent(msg);
+    this.nextMatch.open(msg);
   }
 
   _resetFlagRound() {
@@ -1535,6 +1548,8 @@ export class Game {
     this._setScoped(false);
     this._arsenalOpen = false;
     this._mapVoteOpen = false;
+    this._mapVoteActive = false;
+    this.nextMatch.reset();
     this.ui.setArsenalVisible(false);
     this.ui.setMapVoteVisible(false);
     this.ui.setPaused(false);
@@ -1546,27 +1561,39 @@ export class Game {
     this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost, this._matchObjective, winnerId, teamResult);
   }
 
-  _hostRematchToMapVote() {
-    if (!this.isHost) return;
-    this._matchEnded = false;
-    this.inMatch = false;
-    this._setSceneVisible(false);
-    this._resetRuleRound();
-    this.ui.hideMatchEnd();
-    this.teams.restart();
-    this.teams.balance();
+  _applyRoomMode(roomMode) {
+    if (Object.hasOwn(ROOM_MODES, roomMode)) this._roomMode = roomMode;
+  }
 
-    if (this.localPlayer && !this._localPendingInfo) {
-      this._localPendingInfo = {
-        localId: this.localPlayer.id,
-        playerName: this.localPlayer.name,
-        skinId: this.localPlayer.skinId,
-        appearance: this.localPlayer.appearance,
-        weaponId: this.localPlayer.weaponId,
-        spawnIndex: this.localPlayer.spawnIndex ?? 0,
-      };
+  _hostPlayNextMatch({ map, objective, roomMode }) {
+    if (!this.isHost || !this._matchEnded) return;
+    this._applyRoomMode(roomMode);
+    this._matchObjective = normalizeMatchObjective(this._roomMode, objective);
+    this.teams.retarget(this._matchObjective, [...this._ruleVoters()]);
+    if (map === 'other') {
+      this._hostRematchToMapVote();
+      return;
     }
+    const mapId = this.mapData.id;
+    this._collectLobbyPlayers();
+    this._tearDownEndedMatch();
+    this.teams.restart();
+    this._hostStartLobbyMatch(mapId, false);
+  }
 
+  _rememberLocalPlayer() {
+    if (!this.localPlayer || this._localPendingInfo) return;
+    this._localPendingInfo = {
+      localId: this.localPlayer.id,
+      playerName: this.localPlayer.name,
+      skinId: this.localPlayer.skinId,
+      appearance: this.localPlayer.appearance,
+      weaponId: this.localPlayer.weaponId,
+      spawnIndex: this.localPlayer.spawnIndex ?? 0,
+    };
+  }
+
+  _collectLobbyPlayers() {
     this._lobbyPlayers.clear();
     let slot = 0;
     for (const p of this.players.values()) {
@@ -1576,10 +1603,38 @@ export class Game {
         name: p.name,
         skinId: p.skinId,
         appearance: p.appearance,
-        weaponId: p.weaponId,
+        // A arma da mão pode ser a do Gun Game ou de uma regra: vale a escolhida.
+        weaponId: p.loadout?.primary || p.weaponId,
+        loadout: { ...p.loadout },
         spawnIndex: slot++,
       });
     }
+  }
+
+  // Desmonta o mundo: a próxima partida nasce sem marcador, fogo nem fumaça da anterior.
+  _tearDownEndedMatch() {
+    this._rememberLocalPlayer();
+    this.objective.hideMarkers();
+    this.coup.stop();
+    this._clearPlayers();
+    this._syncTeamViews();
+    this.interpolator.clearAll();
+    this._releaseWorld();
+  }
+
+  _hostRematchToMapVote() {
+    if (!this.isHost) return;
+    this._matchEnded = false;
+    this.inMatch = false;
+    this._setSceneVisible(false);
+    this._resetRuleRound();
+    this.nextMatch.reset();
+    this.ui.hideMatchEnd();
+    this.teams.restart();
+    this.teams.balance();
+    this._previousMapId = this.mapData.id;
+    this._rememberLocalPlayer();
+    this._collectLobbyPlayers();
     this.objective.hideMarkers();
     this.coup.stop();
     this._clearPlayers();
@@ -1590,6 +1645,8 @@ export class Game {
   _leaveMatch() {
     this.inMatch = false;
     this._matchEnded = false;
+    this.nextMatch.reset();
+    this._previousMapId = null;
     this.ui.hideMatchEnd();
     this._resetRuleRound();
     this._isTestMode = false;
@@ -1981,7 +2038,7 @@ export class Game {
     }
 
     // Recusado por sala cheia nunca entrou.
-    if (this.isHost && this.teams.isOutsider(peerId)) return;
+    if (this.isHost && !this.players.has(peerId) && this.teams.isOutsider(peerId)) return;
 
     const p = this.players.get(peerId);
     if (p) {
@@ -2003,6 +2060,7 @@ export class Game {
       this.objective.removePlayer(peerId);
       this.teams.leave(peerId);
       this.party.playerLeft(peerId);
+      this.nextMatch.removePlayer(peerId);
       if (this._ruleRound.open) {
         this._ruleRound.votes.delete(peerId);
         this._hostUpdateRuleVote();
@@ -2012,6 +2070,7 @@ export class Game {
       );
     } else if (this.inMatch) {
       this.ui.setNetworkStatus('Host desconectou');
+      if (this._matchEnded) this.nextMatch.hostLeft();
     }
   }
 
@@ -2106,6 +2165,7 @@ export class Game {
 
         this.net.sendEvent(peerId, {
           type: MSG.WELCOME,
+          roomMode: this._roomMode,
           objective: this._matchObjective,
           teams: this.teamState ?? null,
           flag: this.flagState,
@@ -2144,11 +2204,13 @@ export class Game {
           peerId
         );
         if (this._ruleRound.open) this._hostUpdateRuleVote();
+        this.nextMatch.welcome(peerId);
         break;
       }
 
       case MSG.LOBBY_STATE: {
         if (this.isHost) return;
+        this._applyRoomMode(msg.roomMode);
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         this.teams.apply(msg.teams);
         this._hostId = msg.hostId;
@@ -2182,21 +2244,14 @@ export class Game {
 
       case MSG.LOBBY_TO_VOTE: {
         if (this.isHost) return;
+        this._applyRoomMode(msg.roomMode);
+        this.nextMatch.reset();
         this.teams.apply(msg.teams);
         this._matchEnded = false;
         this.inMatch = false;
         this._setSceneVisible(false);
         this._resetRuleRound();
-        if (this.localPlayer && !this._localPendingInfo) {
-          this._localPendingInfo = {
-            localId: this.localPlayer.id,
-            playerName: this.localPlayer.name,
-            skinId: this.localPlayer.skinId,
-            appearance: this.localPlayer.appearance,
-            weaponId: this.localPlayer.weaponId,
-            spawnIndex: this.localPlayer.spawnIndex ?? 0,
-          };
-        }
+        this._rememberLocalPlayer();
         this.objective.hideMarkers();
         this._clearPlayers();
         this._syncTeamViews();
@@ -2215,6 +2270,9 @@ export class Game {
 
       case MSG.MATCH_START: {
         if (this.isHost) return;
+        this._applyRoomMode(msg.roomMode);
+        // "Mesmo mapa": a partida anterior ainda está montada.
+        if (this.inMatch && this._matchEnded) this._tearDownEndedMatch();
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         this.teams.apply(msg.teams);
         this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players, msg.matchMinutes);
@@ -2270,6 +2328,7 @@ export class Game {
 
       case MSG.WELCOME: {
         if (this.isHost) return;
+        this._applyRoomMode(msg.roomMode);
         this.teams.apply(msg.teams);
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         if (msg.matchMinutes != null) {
@@ -2400,9 +2459,20 @@ export class Game {
 
       case MSG.MAP_CHANGE: {
         if (!this.isHost) {
+          this._applyRoomMode(msg.roomMode);
           this.teams.apply(msg.teams);
           this._applyMapChange(msg.mapId, Boolean(msg.wasRandom), msg.matchMinutes);
         }
+        break;
+      }
+
+      case MSG.NEXT_MATCH_CAST: {
+        if (this.isHost) this.nextMatch.receiveCast(peerId, msg.choice);
+        break;
+      }
+
+      case MSG.NEXT_MATCH_STATE: {
+        if (!this.isHost) this.nextMatch.receiveState(msg);
         break;
       }
 
