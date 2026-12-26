@@ -1325,7 +1325,7 @@ export const WEAPONS = {
     adsSpread: 0,
     adsFov: 48,
     magSize: 4,
-    reloadTime: 2.5,
+    reloadTime: 0.5,
     automatic: false,
     maxRange: 140,
     recoilKick: 0.14,

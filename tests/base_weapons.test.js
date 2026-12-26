@@ -22,8 +22,8 @@ const TABLE = {
     'ak47', '520 RPM · 19 dano · 100 · Pesada'],
   auto_shotgun: [57, 'Escopeta Automática', 'DOZE AUTO', 170, 12, 8, 1.25, 10, 2.6, 34, true, 0.095, 0.07, 60, 0.9,
     undefined, undefined, 'shotgun', 'Automática · 8x12 dano · 10'],
-  double_barrel: [58, 'Espingarda de Dois Canos', 'DOIS CANOS', 60, 14, 8, 1.25, 6, 2.3, 38, false, 0.085, 0.06, 60,
-    0.95, 2, 0.2, 'shotgun', '2 tiros seguidos por clique · 8x14 cada · 6'],
+  double_barrel: [58, 'Espingarda de Dois Canos', 'DOIS CANOS', 60, 14, 8, 1.25, 2, 2.3, 38, false, 0.085, 0.06, 60,
+    0.95, 2, 0.2, 'shotgun', '2 tiros seguidos por clique · 8x14 cada · 2'],
   m4: [59, 'M4 Carabina', 'M4', 460, 29, 1, 1.6, 30, 1.9, 125, true, 0.005, 0.001, 52, 0.95, undefined, undefined,
     'rifle', '460 RPM · 29 dano · Muito precisa · 30'],
 };

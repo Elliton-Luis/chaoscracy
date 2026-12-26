@@ -29,8 +29,8 @@ export const BASE_WEAPONS = [
     soundProfile: 'shotgun',
   },
   {
-    id: 'double_barrel', slot: 58, name: 'Espingarda de Dois Canos', shortName: 'DOIS CANOS', summary: '2 tiros seguidos por clique · 8x14 cada · 6',
-    rpm: 60, damage: 14, pellets: 8, headshotMultiplier: 1.25, magSize: 6, reloadTime: 2.3,
+    id: 'double_barrel', slot: 58, name: 'Espingarda de Dois Canos', shortName: 'DOIS CANOS', summary: '2 tiros seguidos por clique · 8x14 cada · 2',
+    rpm: 60, damage: 14, pellets: 8, headshotMultiplier: 1.25, magSize: 2, reloadTime: 2.3,
     maxRange: 38, automatic: false, spread: 0.085, adsSpread: 0.06, adsFov: 60, moveSpeedMult: 0.95,
     burstCount: 2, burstDelay: 0.2,
     tracerDuration: 0.09, tracerSpeed: 150, tracerColor: 0xfca5a5, recoilKick: 0.075, recoilImpulse: 3, cameraKick: 0.038,

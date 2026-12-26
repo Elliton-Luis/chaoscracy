@@ -130,7 +130,7 @@ test('T-25 comp. 3: o host aceita a Besta depois da recarga de 0,85 s e recusa a
 test('T-25 Nunca: na Railgun e na Pistola de Plasma só o dano muda, com os 13% da task 26', () => {
   const values = (id) => ['damage', 'headshotDamage', 'headshotMultiplier', 'rpm', 'magSize', 'reloadTime',
     'maxRange', 'tracerSpeed'].map((key) => WEAPONS[id][key] ?? null);
-  assert.deepEqual(values('railgun'), [57, 113, null, 33, 4, 2.5, 140, null]);
+  assert.deepEqual(values('railgun'), [57, 113, null, 33, 4, 0.5, 140, null]);
   assert.deepEqual(values('plasma_pistol'), [41, null, 1.6, 86, 8, 1.8, 80, 230]);
   assert.deepEqual(WEAPONS.plasma_pistol.chain, { range: 5.2, damage: [20] });
 });
@@ -449,7 +449,7 @@ const KEPT_HANDLING = {
   scythe: [1, 0, 3.3, 52], spear: [1, 0, 3.8, 64], machete: [1, 0, 2.7, 62], baseball_bat: [1, 0, 2.85, 58],
   crowbar: [1, 0, 2.55, 68], brass_knuckles: [1, 0, 2.15, 88], spring_staff: [1, 0, 3.05, 72],
   flamethrower: [80, 2.8, 10.5, 560], grenade_launcher: [6, 2.6, 95, 56], recursion_launcher: [2, 3.1, 95, 32],
-  heavy_mortar: [1, 2.9, 140, 28], crossbow: [1, 0.85, 95, 70], railgun: [4, 2.5, 140, 33],
+  heavy_mortar: [1, 2.9, 140, 28], crossbow: [1, 0.85, 95, 70], railgun: [4, 0.5, 140, 33],
   m4a1: [30, 1.85, 105, 520], throwing_knives: [16, 1.35, 30, 145], slingshot: [30, 1.9, 34, 95],
   espresso_pistol: [2, 1.45, 34, 150], magnet_pistol: [2, 1.9, 34, 48], remote_pistol: [1, 1.9, 34, 32],
   prism_pistol: [20, 1.6, 85, 82], overdrive_pistol: [1, 2.4, 34, 18], burst_pistol: [18, 1.6, 75, 92],
