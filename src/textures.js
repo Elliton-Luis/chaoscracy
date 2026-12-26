@@ -1437,17 +1437,34 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(0, 0, w, 52);
     ctx.fillStyle = '#d9ae6c';
     ctx.fillRect(0, 52, w, 28);
-    // 3 Pirâmides + 2 torres altas de parkour + árvores
+    // Uma pirâmide só, à esquerda
     ctx.fillStyle = '#b47b3d';
-    ctx.beginPath(); ctx.moveTo(46, 54); ctx.lineTo(80, 14); ctx.lineTo(114, 54); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(4, 54); ctx.lineTo(38, 14); ctx.lineTo(72, 54); ctx.fill();
     ctx.fillStyle = '#8c5a28';
-    ctx.beginPath(); ctx.moveTo(80, 14); ctx.lineTo(114, 54); ctx.lineTo(88, 54); ctx.fill();
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(16, 10, 14, 46);
-    ctx.fillRect(130, 10, 14, 46);
-    ctx.fillStyle = '#2d5a27';
-    ctx.beginPath(); ctx.moveTo(4, 56); ctx.lineTo(11, 38); ctx.lineTo(18, 56); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(142, 56); ctx.lineTo(149, 38); ctx.lineTo(156, 56); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(38, 14); ctx.lineTo(72, 54); ctx.lineTo(46, 54); ctx.fill();
+    // Portal do templo: dois pilares, a verga e a passagem escura
+    ctx.fillStyle = '#c58b4b';
+    ctx.fillRect(112, 26, 10, 30);
+    ctx.fillRect(138, 26, 10, 30);
+    ctx.fillRect(108, 20, 44, 7);
+    ctx.fillStyle = '#291c10';
+    ctx.fillRect(122, 34, 16, 22);
+    // Lago
+    ctx.fillStyle = '#2f86b8';
+    ctx.fillRect(50, 60, 64, 14);
+    ctx.fillStyle = '#8fd0e8';
+    ctx.fillRect(60, 64, 18, 2);
+    ctx.fillRect(86, 69, 16, 2);
+    // Palmeiras nas margens do lago
+    for (const [tx, ty] of [[84, 38], [102, 44], [44, 48]]) {
+      ctx.fillStyle = '#6b4423';
+      ctx.fillRect(tx - 2, ty, 4, 62 - ty);
+      ctx.fillStyle = '#2d6a2e';
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(tx, ty - 3); ctx.lineTo(tx + side * 13, ty + 5); ctx.lineTo(tx, ty + 3); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(tx, ty + 1); ctx.lineTo(tx + side * 8, ty - 9); ctx.lineTo(tx, ty - 3); ctx.fill();
+      }
+    }
   } else if (mapId === 'pyramid_ruins') {
     const grad = ctx.createLinearGradient(0, 0, 0, 52);
     grad.addColorStop(0, '#c27b43');
@@ -1473,21 +1490,41 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(72, 46, 16, 10);
   } else if (mapId === 'canyon_fortress') {
     const grad = ctx.createLinearGradient(0, 0, 0, 52);
-    grad.addColorStop(0, '#5a7ea3');
-    grad.addColorStop(1, '#d9a484');
+    grad.addColorStop(0, '#c9447a');
+    grad.addColorStop(1, '#ffc063');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, 52);
-    ctx.fillStyle = '#b57b56';
+    ctx.fillStyle = '#5c8a46';
     ctx.fillRect(0, 52, w, 28);
-    // Torres gêmeas + ponte aérea
-    ctx.fillStyle = '#525b66';
-    ctx.fillRect(24, 14, 22, 44);
-    ctx.fillRect(114, 14, 22, 44);
-    ctx.fillStyle = '#9a4326';
-    ctx.fillRect(46, 18, 68, 5);
-    // Espiral de parkour central
-    ctx.fillStyle = '#cbd5e1';
-    for (let i = 0; i < 6; i++) ctx.fillRect(72 + (i % 2 ? 6 : -6), 50 - i * 5, 10, 3);
+    // Torre principal com ameias e estandarte
+    ctx.fillStyle = '#8a6a5a';
+    ctx.fillRect(64, 16, 32, 36);
+    for (let x = 64; x < 96; x += 9) ctx.fillRect(x, 11, 5, 5);
+    ctx.fillStyle = '#9b7ae6';
+    ctx.fillRect(79, 1, 2, 10);
+    ctx.fillRect(81, 1, 9, 5);
+    // Muralha com ameias, duas torres de canto e portão
+    ctx.fillStyle = '#a8806a';
+    ctx.fillRect(28, 38, 104, 24);
+    for (let x = 36; x < 122; x += 10) ctx.fillRect(x, 34, 6, 4);
+    for (const tx of [14, 126]) {
+      ctx.fillStyle = '#967260';
+      ctx.fillRect(tx, 24, 20, 38);
+      for (let x = tx; x < tx + 20; x += 8) ctx.fillRect(x, 20, 4, 4);
+      ctx.fillStyle = '#291c10';
+      ctx.fillRect(tx + 8, 30, 4, 8);
+    }
+    ctx.fillStyle = '#291c10';
+    ctx.fillRect(72, 46, 16, 16);
+    ctx.fillRect(74, 26, 4, 7);
+    ctx.fillRect(82, 26, 4, 7);
+    // Fosso com água e ponte de madeira
+    ctx.fillStyle = '#2f78b4';
+    ctx.fillRect(0, 62, w, 11);
+    ctx.fillStyle = '#8fc8e8';
+    for (const x of [16, 42, 108, 136]) ctx.fillRect(x, 67, 10, 2);
+    ctx.fillStyle = '#7c4d28';
+    ctx.fillRect(70, 62, 20, 11);
   } else if (mapId === 'desert_town') {
     const grad = ctx.createLinearGradient(0, 0, 0, 52);
     grad.addColorStop(0, '#78b4e3');

@@ -828,7 +828,9 @@ function markerGame(t) {
   const context = createGame(t, { objective: 'leader_hunt', isHost: false, localId: 'b' });
   t.after(() => { delete globalThis.requestAnimationFrame; });
   const scenery = drawWorld(context.game);
-  const markers = () => visibleObjects(context.game.world.scene).filter((object) => !scenery.has(object));
+  // A cena fica guardada: sair da partida libera o World, e o marcador tem de sumir dela.
+  const { scene } = context.game.world;
+  const markers = () => visibleObjects(scene).filter((object) => !scenery.has(object));
   const frame = frameRunner(context.game);
   const leader = context.game.players.get('a');
   Object.assign(leader, { x: 5, z: 7 });

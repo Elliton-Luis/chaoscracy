@@ -8,11 +8,12 @@ import { Game } from '../src/game.js';
 import { MATCH_OBJECTIVES, normalizeMatchObjective, rankMatchPlayers } from '../src/match_objectives.js';
 import { MSG } from '../src/network/protocol.js';
 import { StateInterpolator, SyncScheduler } from '../src/network/sync.js';
-import { buildCollidersFromMap, getRampHeightAt } from '../src/physics.js';
+import { buildCollidersFromMap } from '../src/physics.js';
 import { RuleVoteRound } from '../src/rule_vote.js';
 import { UI } from '../src/ui.js';
 import { Weapon } from '../src/weapon.js';
 import { World } from '../src/world.js';
+import { walkGrid } from './map_sightlines.js';
 
 // Import dinâmico: sem o módulo, cada teste falha sozinho e os outros continuam.
 const zoneModule = await import('../src/zone_round.js').catch((error) => ({ loadError: error }));
@@ -192,97 +193,6 @@ function circleProblem(map, p) {
     return hits({ minX: o.x - r, maxX: o.x + r, minZ: o.z - r, maxZ: o.z + r });
   });
   return tree ? 'árvore' : null;
-}
-
-const CELL = 0.4;
-const STEP_UP = 0.42;
-
-// Busca a pé própria do teste: grade de 0,4 m, raio e altura do jogador, degraus, rampas, quedas e buracos.
-function walkGrid(map) {
-  const half = map.size / 2;
-  const side = Math.floor(map.size / CELL) + 1;
-  const center = (i) => -half + i * CELL;
-  const index = (v) => Math.round((v + half) / CELL);
-  const boxes = Array.from({ length: side * side }, () => []);
-  const ramps = Array.from({ length: side * side }, () => []);
-  const fill = (buckets, shape) => {
-    const r = PLAYER.RADIUS;
-    for (let i = Math.max(0, index(shape.minX - r) - 1); i <= Math.min(side - 1, index(shape.maxX + r) + 1); i++) {
-      for (let j = Math.max(0, index(shape.minZ - r) - 1); j <= Math.min(side - 1, index(shape.maxZ + r) + 1); j++) {
-        const x = center(i);
-        const z = center(j);
-        const cx = Math.max(shape.minX, Math.min(shape.maxX, x));
-        const cz = Math.max(shape.minZ, Math.min(shape.maxZ, z));
-        if (Math.hypot(x - cx, z - cz) < r) buckets[i * side + j].push({ shape, cx, cz });
-      }
-    }
-  };
-  for (const box of buildCollidersFromMap(map)) fill(boxes, box);
-  for (const ramp of map.ramps ?? []) fill(ramps, ramp);
-  const holes = map.groundHoles ?? [];
-  // Célula lisa: só o chão, sem bloco, rampa ou buraco. É a maioria e não precisa de cálculo.
-  const plain = Uint8Array.from(boxes, (list, cell) => {
-    const x = center(Math.floor(cell / side));
-    const z = center(cell % side);
-    const open = !holes.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ);
-    return open && list.length === 0 && ramps[cell].length === 0 ? 1 : 0;
-  });
-
-  const standAt = (cell, fromY) => {
-    if (plain[cell] && fromY >= -STEP_UP) return 0;
-    const x = center(Math.floor(cell / side));
-    const z = center(cell % side);
-    let y = -Infinity;
-    const offer = (top) => { if (top <= fromY + STEP_UP && top > y) y = top; };
-    if (!holes.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ)) offer(0);
-    for (const { shape } of boxes[cell]) offer(shape.maxY);
-    for (const { shape, cx, cz } of ramps[cell]) offer(getRampHeightAt(shape, cx, cz));
-    if (y === -Infinity) return null;
-    const top = y + PLAYER.HEIGHT - 0.01;
-    for (const { shape } of boxes[cell]) if (shape.maxY > y + 0.05 && shape.minY < top) return null;
-    for (const { shape, cx, cz } of ramps[cell]) {
-      if (getRampHeightAt(shape, cx, cz) > y + STEP_UP && shape.yLow < top) return null;
-    }
-    return y;
-  };
-
-  // Com `goal`, expande primeiro as células mais próximas dele e para ao chegar ao chão desse ponto.
-  return (start, goal) => {
-    const ground = new Uint8Array(side * side);
-    const elevated = new Set();
-    const goalCell = goal ? index(goal.x) * side + index(goal.z) : -1;
-    const stacks = Array.from({ length: goal ? side * 2 : 1 }, () => []);
-    let nearest = 0;
-    const visit = (cell, y) => {
-      if (Math.abs(y) < 0.05) {
-        if (ground[cell]) return;
-        ground[cell] = 1;
-      } else {
-        const key = cell * 2048 + Math.round(y * 5) + 512;
-        if (elevated.has(key)) return;
-        elevated.add(key);
-      }
-      const far = goal ? Math.abs(Math.floor(cell / side) - index(goal.x)) + Math.abs(cell % side - index(goal.z)) : 0;
-      stacks[far].push(cell, y);
-      nearest = Math.min(nearest, far);
-    };
-    visit(index(start.x) * side + index(start.z), start.y);
-    while (ground[goalCell] !== 1) {
-      while (nearest < stacks.length && stacks[nearest].length === 0) nearest++;
-      if (nearest === stacks.length) break;
-      const y = stacks[nearest].pop();
-      const cell = stacks[nearest].pop();
-      const column = cell % side;
-      const next = [cell >= side ? cell - side : -1, cell + side < side * side ? cell + side : -1,
-        column > 0 ? cell - 1 : -1, column < side - 1 ? cell + 1 : -1];
-      for (const neighbor of next) {
-        if (neighbor < 0) continue;
-        const reached = standAt(neighbor, y);
-        if (reached !== null) visit(neighbor, reached);
-      }
-    }
-    return (p) => ground[index(p.x) * side + index(p.z)] === 1;
-  };
 }
 
 test('comp. 3: cada mapa de partida tem 8 lugares ou mais e a busca leva menos de 200 ms', async (t) => {
@@ -893,9 +803,11 @@ function visualGame(t) {
     receive(game, zoneState({ zone: ZONE_AT, ...extra }));
     run();
   };
+  // A cena fica guardada: sair da partida libera o World, e a zona tem de sumir dela.
+  const { scene } = game.world;
   const added = () => {
-    game.world.scene.updateMatrixWorld(true);
-    return visible(game.world.scene).filter((object) => !scenery.has(object));
+    scene.updateMatrixWorld(true);
+    return visible(scene).filter((object) => !scenery.has(object));
   };
   const addedAt = (point) => added().filter((object) =>
     flat(new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3()), point) < 1);

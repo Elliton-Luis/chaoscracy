@@ -11,8 +11,11 @@ const STAIN_COUNT = 46;
 const STAIN_CORNERS = 13;
 const NEUTRAL_LIGHT = 0xd8d4cc;
 const TREE_TRUNK_RADIUS = 0.44;
-const TREE_CROWN_RADIUS = 1.7;
-const TREE_CROWN_HEIGHT = 4.6;
+const TREE_CROWNS = {
+  pine: { radius: 1.7, height: 4.6 },
+  cactus: { radius: 0.9, height: 3.5 },
+  palm: { radius: 1.6, height: 4.6 },
+};
 
 const cross = (o, a, b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
 
@@ -40,9 +43,10 @@ function listBoxShadowPoints({ x, y, z, w, h, d }, slide) {
   )));
 }
 
-function listTreeShadowPoints({ x, z, scale = 1 }, slide) {
-  const height = TREE_CROWN_HEIGHT * scale;
-  return [[TREE_TRUNK_RADIUS, 0], [TREE_CROWN_RADIUS, height]].flatMap(([radius, at]) => (
+function listTreeShadowPoints({ x, z, scale = 1, kind = 'pine' }, slide) {
+  const crown = TREE_CROWNS[kind] ?? TREE_CROWNS.pine;
+  const height = crown.height * scale;
+  return [[TREE_TRUNK_RADIUS, 0], [crown.radius, height]].flatMap(([radius, at]) => (
     Array.from({ length: 8 }, (_, i) => ({
       x: x + Math.cos((i / 8) * Math.PI * 2) * radius * scale + slide.x * at,
       z: z + Math.sin((i / 8) * Math.PI * 2) * radius * scale + slide.z * at,

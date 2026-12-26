@@ -36,6 +36,10 @@ import { CHAOS_RULES, DEFAULT_CHAOS_INTERVAL_SECONDS, getChaosEffects, normalize
 const INFINITE_THROW_INTERVAL = 0.35;
 const TEAM_NOTICE_MS = 4000;
 
+const EVENTS_WITHOUT_WORLD = new Set([
+  MSG.HELLO, MSG.WELCOME, MSG.LOBBY_STATE, MSG.LOBBY_TO_VOTE, MSG.MATCH_START, MSG.MATCH_END, MSG.MAP_CHANGE,
+  MSG.MAP_VOTE_START, MSG.MAP_VOTE_CAST, MSG.MAP_VOTE_STATE, MSG.TEAM_STATE, MSG.ROOM_FULL, MSG.PING, MSG.PONG,
+]);
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
   MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.TEAM_STATE, MSG.PARTY_STATE, MSG.PING, MSG.PONG,
@@ -168,10 +172,12 @@ export class Game {
     this.renderer.toneMappingExposure = 1;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.container.appendChild(this.renderer.domElement);
+    // Fora da partida o fundo é a imagem do CSS: o mapa 3D só é montado quando alguém joga.
+    this._setSceneVisible(false);
 
     // Módulos
     this.mapData = MAPS[MATCH.DEFAULT_MAP];
-    this.world = new World(this.scene, this.mapData);
+    this.world = null;
     this.input = new InputManager(this.renderer.domElement);
     this.audio = new AudioEngine();
     this.ui = new UI();
@@ -263,7 +269,6 @@ export class Game {
     this.ui.applySettingsToInputs(this.settings);
 
     this._setupBindings();
-    this._positionMenuCamera();
     this.invite.open();
     this._startLoop();
   }
@@ -539,11 +544,6 @@ export class Game {
     };
   }
 
-  _positionMenuCamera() {
-    this.camera.position.set(0, 12, 22);
-    this.camera.lookAt(0, 1, 0);
-  }
-
   _ensurePreviewRenderer() {
     if (this._previewRenderer) return true;
     const canvas = document.getElementById('cust-preview-canvas');
@@ -658,7 +658,7 @@ export class Game {
   _loadMap(mapId) {
     const baseMap = MAPS[mapId] || MAPS[MATCH.DEFAULT_MAP];
     const withFlag = this._matchObjective === 'ctf' && baseMap.id !== 'shooting_range';
-    if (this.mapData?.id === baseMap.id && Boolean(this.mapData.flagTower) === withFlag) return;
+    if (this.world && this.mapData?.id === baseMap.id && Boolean(this.mapData.flagTower) === withFlag) return;
     const nextMap = withFlag ? addFlagTower(baseMap) : baseMap;
     if (this.world) {
       this.world.dispose();
@@ -678,6 +678,20 @@ export class Game {
         this.camera.updateProjectionMatrix();
       }
     }
+  }
+
+  _releaseWorld() {
+    this._setSceneVisible(false);
+    this.world?.dispose?.();
+    this.world = null;
+    this.mapData = MAPS[MATCH.DEFAULT_MAP];
+    this._firePatches?.clear();
+    this._smokeClouds?.clear();
+  }
+
+  _setSceneVisible(visible) {
+    const canvas = this.renderer?.domElement;
+    if (canvas) canvas.hidden = !visible;
   }
 
   _startTestRange({ name, skinId, appearance, weaponId }) {
@@ -919,6 +933,8 @@ export class Game {
   }
 
   _enterMatch({ localId, playerName, skinId, appearance, weaponId, roomCode, spawnIndex }) {
+    if (!this.world) this._loadMap(this.mapData.id);
+    this._setSceneVisible(true);
     this._clearPlayers();
     this.inMatch = true;
     this._resetRuleRound();
@@ -1504,7 +1520,7 @@ export class Game {
   _updateFlagDisplay() {
     const state = this.flagState;
     const carrier = state?.carrierId ? this.players.get(state.carrierId) : null;
-    this.world.setFlagPose(state, carrier, this.localPlayer?.id, this._gameTimeMs);
+    this.world?.setFlagPose(state, carrier, this.localPlayer?.id, this._gameTimeMs);
     this.ui.updateFlagHud(state, carrier, this.localPlayer?.id, this.teamState);
   }
 
@@ -1534,6 +1550,7 @@ export class Game {
     if (!this.isHost) return;
     this._matchEnded = false;
     this.inMatch = false;
+    this._setSceneVisible(false);
     this._resetRuleRound();
     this.ui.hideMatchEnd();
     this.teams.restart();
@@ -1597,10 +1614,9 @@ export class Game {
     this._clearPlayers();
     this.interpolator.clearAll();
     this._lastPingMs = null;
-    this._loadMap(MATCH.DEFAULT_MAP);
+    this._releaseWorld();
     this.invite?.clearAddress();
     this.ui.showMenu();
-    this._positionMenuCamera();
   }
 
   _resetRuleRound() {
@@ -1786,13 +1802,13 @@ export class Game {
       diveGravity: effects.diveGravity,
       sprintJumpLaunch: effects.sprintJumpLaunch,
     };
-    this.world.setChaosIce(Boolean(effects.ice));
-    this.world.setChaosBlackout(Boolean(effects.blackout));
+    this.world?.setChaosIce(Boolean(effects.ice));
+    this.world?.setChaosBlackout(Boolean(effects.blackout));
     // Compila de uma vez os materiais com a lanterna, para não travar durante o combate.
     if (effects.blackout && !previous.blackout) this.renderer?.compile?.(this.scene, this.camera);
-    this.world.setHurricane(Boolean(effects.hurricane));
+    this.world?.setHurricane(Boolean(effects.hurricane));
     this._companyRoster = companyRoster;
-    this.world.setCompanyRoster(companyRoster, this.players);
+    this.world?.setCompanyRoster(companyRoster, this.players);
     this._updateCompanyBossHud();
     if (effects.hurricane) this._firePatches.clear();
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
@@ -2025,6 +2041,8 @@ export class Game {
 
   _onEventMessage(peerId, msg) {
     if ((!this.inMatch && !this._lobbyPhase) || !msg) return;
+    // Sala de espera sem mapa montado: uma mensagem atrasada de jogo não tem onde agir.
+    if (!this.inMatch && !this.world && !EVENTS_WITHOUT_WORLD.has(msg.type)) return;
     if (this._ruleVoteOpen && !EVENTS_DURING_RULE_VOTE.has(msg.type)) return;
     if (this.isHost && this.coup.active && COUP_ACTION_MESSAGES.has(msg.type)) {
       if (this.coup.blocksActions) return;
@@ -2167,6 +2185,7 @@ export class Game {
         this.teams.apply(msg.teams);
         this._matchEnded = false;
         this.inMatch = false;
+        this._setSceneVisible(false);
         this._resetRuleRound();
         if (this.localPlayer && !this._localPendingInfo) {
           this._localPendingInfo = {
@@ -3780,14 +3799,11 @@ export class Game {
           this.objective.zone.updateView();
           this.world.playerShadows.update(this.players, this.world.findGroundBelow);
           this.world.updateLanterns?.(this.camera, this.players.values());
+          this.world.updateWater?.(this.camera);
           this._updateFirstPersonWeaponSprite(frameDt);
           this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId), this.camera.quaternion);
           this._updateCompanyBossHud();
         }
-      } else if (!this.inMatch) {
-        const angle = now * 0.00018;
-        this.camera.position.set(Math.sin(angle) * 24, 12, Math.cos(angle) * 24);
-        this.camera.lookAt(0, 1, 0);
       }
 
       if (!this.inMatch && this._customizeOpen && this._previewRenderer && this._previewScene && this._previewCamera) {
@@ -3807,13 +3823,13 @@ export class Game {
         }
       }
 
-      if (this.mapData?.practiceCourses && this.world.skyDome) {
+      if (this.mapData?.practiceCourses && this.world?.skyDome) {
         this.world.skyDome.position.copy(this.camera.position);
         this.world.skyDome.updateMatrix();
       }
       this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
       this._syncTeamViews();
-      this.renderer.render(this.scene, this.camera);
+      if (this.inMatch) this.renderer.render(this.scene, this.camera);
 
       // Auto-FPS (Resolução Dinâmica): reduz escala suavemente se cair abaixo de 45 FPS e restaura acima de 56 FPS
       if (this.inMatch && this.settings.autoFps !== false && this._basePixelRatio > 0.55) {
@@ -3942,6 +3958,7 @@ export class Game {
       friction: redLight ? 1 : Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
       arenaHalfSize: this.mapData.size / 2,
       groundHoles: this.mapData.groundHoles,
+      waterZones: this.mapData.waterZones,
       stickyWalls: this._chaosEffects.stickyWalls,
     };
 
@@ -4256,7 +4273,7 @@ export class Game {
     }
     if (this.isHost) this.objective.zone.step();
     if (this.isHost && this.world.hunter) {
-      const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps());
+      const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps(), this.mapData);
       if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });
     }
     if (this.isHost && this.world.company) {
@@ -5610,7 +5627,7 @@ export class Game {
   }
 
   _updateCompanyBossHud() {
-    const company = this.world.company;
+    const company = this.world?.company;
     this.ui.setCompanyBossHealth(company?.bossEnabled ? company.hp : 0, CRYSTAL_BOSS_HEALTH);
   }
 

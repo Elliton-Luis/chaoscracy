@@ -1,4 +1,6 @@
 import { getRampHeightAt, hasLineOfSight } from './physics.js';
+import { buildNodes, searchPath, warmEdges } from './hunter_search.js';
+import { canWalkStraight } from './hunter_terrain.js';
 
 export const HUNTER_RADIUS = 0.44;
 export const HUNTER_HEIGHT = 2.15;
@@ -7,7 +9,8 @@ const JUMP_LIMIT = 1.18;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export class HunterNavigation {
-  constructor(colliders, ramps, half) {
+  constructor(colliders, ramps, half, holes = []) {
+    this.holes = holes;
     this.colliders = colliders;
     this.ramps = ramps;
     this.half = half;
@@ -17,37 +20,24 @@ export class HunterNavigation {
       minY: box.minY - HUNTER_HEIGHT + 0.04, maxY: box.maxY - 0.05,
     }));
     this.blockers = this.expanded.map((box) => [box]);
-    this.nodes = [];
+    // Os lados dos blocos num vetor só: o descarte em clear() roda milhões de vezes.
+    this.bounds = Float64Array.from(this.expanded.flatMap((box) => [box.minX, box.maxX, box.minZ, box.maxZ]));
+    this.nodes = null;
     this.staticEdges = new Map();
-    for (const box of this.expanded) {
-      if (box.maxY <= 0.39 || box.minY > 0.02) continue;
-      for (const x of [box.minX - 0.09, box.maxX + 0.09]) {
-        for (const z of [box.minZ - 0.09, box.maxZ + 0.09]) {
-          if (Math.abs(x) < half && Math.abs(z) < half && this.clear({ x, y: 0, z }, { x, y: 0, z })) {
-            this.nodes.push({ x, y: 0, z });
-          }
-        }
-      }
-    }
-    for (const ramp of ramps) {
-      const onX = ramp.dir.endsWith('x');
-      const positive = ramp.dir.startsWith('+');
-      const a = (onX ? ramp.minX : ramp.minZ) + 0.03;
-      const b = (onX ? ramp.maxX : ramp.maxZ) - 0.03;
-      const mid = onX ? (ramp.minZ + ramp.maxZ) / 2 : (ramp.minX + ramp.maxX) / 2;
-      const at = (along, y) => onX ? { x: along, y, z: mid } : { x: mid, y, z: along };
-      const low = at(positive ? a : b, ramp.yLow);
-      const high = at(positive ? b : a, ramp.yHigh);
-      low.rampMate = high;
-      high.rampMate = low;
-      this.nodes.push(low, high);
-    }
+    this.work = 0;
+    this.warming = null;
   }
 
   clear(a, b, jumpHeight = 0.4, rampTop = null) {
     // Degraus baixos são tratados pela física; plataformas contam como piso na altura dos pés.
     const floor = Math.min(a.y, b.y);
-    for (let i = 0; i < this.blockers.length; i++) {
+    const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
+    const minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
+    this.work += this.blockers.length;
+    const bounds = this.bounds;
+    for (let i = 0, at = 0; i < this.blockers.length; i++, at += 4) {
+      // Bloco fora do retângulo do trecho não corta a linha: descartar antes economiza a conta.
+      if (bounds[at] > maxX || bounds[at + 1] < minX || bounds[at + 2] > maxZ || bounds[at + 3] < minZ) continue;
       const entry = this.blockers[i];
       const box = entry[0];
       if (box.maxY <= floor + jumpHeight - 0.04) continue;
@@ -59,6 +49,7 @@ export class HunterNavigation {
   }
 
   supported(a, b) {
+    if (this.holes.length) return canWalkStraight(this, a, b, HUNTER_RADIUS);
     if (Math.max(a.y, b.y) < 0.38) return true;
     const steps = Math.max(2, Math.ceil(distance(a, b) / 0.85));
     for (let i = 1; i < steps; i++) {
@@ -84,60 +75,51 @@ export class HunterNavigation {
       this.clear(a, b) && this.supported(a, b);
   }
 
-  route(start, goal) {
-    if (!this.clear(goal, goal)) {
-      const alternatives = [];
-      for (const box of this.expanded) {
-        if (goal.y < box.minY || goal.y > box.maxY || goal.x < box.minX || goal.x > box.maxX ||
-            goal.z < box.minZ || goal.z > box.maxZ) continue;
-        alternatives.push({ ...goal, x: box.minX - 0.07 }, { ...goal, x: box.maxX + 0.07 },
-          { ...goal, z: box.minZ - 0.07 }, { ...goal, z: box.maxZ + 0.07 });
-      }
-      const point = alternatives.filter((p) => Math.abs(p.x) < this.half && Math.abs(p.z) < this.half &&
-        distance(p, goal) < 0.95 && this.clear(p, p)).sort((a, b) => distance(a, goal) - distance(b, goal))[0];
-      if (point) goal = point;
+  // Alvo encostado num bloco: mira no ponto livre ao lado dele.
+  findReachableGoal(goal) {
+    if (this.clear(goal, goal)) return goal;
+    const alternatives = [];
+    for (const box of this.expanded) {
+      if (goal.y < box.minY || goal.y > box.maxY || goal.x < box.minX || goal.x > box.maxX ||
+          goal.z < box.minZ || goal.z > box.maxZ) continue;
+      alternatives.push({ ...goal, x: box.minX - 0.07 }, { ...goal, x: box.maxX + 0.07 },
+        { ...goal, z: box.minZ - 0.07 }, { ...goal, z: box.maxZ + 0.07 });
     }
-    if (this.link(start, goal)) return [goal];
-    if (goal.y >= start.y - 0.4 && goal.y - start.y <= JUMP_LIMIT && this.clear(start, goal, JUMP_LIMIT) &&
-        (goal.y <= 0.4 || distance(start, goal) <= 3.5)) return [goal];
+    return alternatives.filter((p) => Math.abs(p.x) < this.half && Math.abs(p.z) < this.half &&
+      distance(p, goal) < 0.95 && this.clear(p, p)).sort((a, b) => distance(a, goal) - distance(b, goal))[0] ?? goal;
+  }
 
-    const nodes = [start, goal, ...this.nodes];
-    const costs = new Float64Array(nodes.length).fill(Infinity);
-    const parent = new Int32Array(nodes.length).fill(-1);
-    const closed = new Uint8Array(nodes.length);
-    costs[0] = 0;
-    let closest = 0;
-    for (;;) {
-      let best = -1;
-      let score = Infinity;
-      for (let i = 0; i < nodes.length; i++) {
-        if (closed[i]) continue;
-        const candidate = costs[i] + distance(nodes[i], goal);
-        if (candidate < score) { best = i; score = candidate; }
-      }
-      if (best < 0 || best === 1) { if (best === 1) closest = 1; break; }
-      if (distance(nodes[best], goal) < distance(nodes[closest], goal)) closest = best;
-      closed[best] = 1;
-      for (let i = 1; i < nodes.length; i++) {
-        if (closed[i]) continue;
-        const cost = costs[best] + distance(nodes[best], nodes[i]);
-        if (cost >= costs[i]) continue;
-        let linked;
-        if (best > 1 && i > 1) {
-          const key = Math.min(best, i) * nodes.length + Math.max(best, i);
-          linked = this.staticEdges.get(key);
-          if (linked === undefined) {
-            linked = this.link(nodes[best], nodes[i]);
-            this.staticEdges.set(key, linked);
-          }
-        } else linked = this.link(nodes[best], nodes[i]);
-        if (!linked) continue;
-        costs[i] = cost;
-        parent[i] = best;
-      }
-    }
-    const path = [];
-    for (let i = closest; i > 0; i = parent[i]) path.unshift(nodes[i]);
+  canGoStraight(start, goal) {
+    if (this.link(start, goal)) return true;
+    return goal.y >= start.y - 0.4 && goal.y - start.y <= JUMP_LIMIT && this.clear(start, goal, JUMP_LIMIT) &&
+      (goal.y <= 0.4 || distance(start, goal) <= 3.5) && (!this.holes.length || this.supported(start, goal));
+  }
+
+  // Gerador: cada next() gasta o trabalho de um passo e o último devolve a rota.
+  *plan(start, wanted) {
+    const goal = this.findReachableGoal(wanted);
+    if (this.canGoStraight(start, goal)) return [goal];
+    if (!this.nodes) yield* buildNodes(this);
+    return yield* searchPath(this, start, goal);
+  }
+
+  route(start, goal) {
+    const steps = this.plan(start, goal);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    return step.value;
+  }
+
+  // Usa o passo sem busca. Só em mapa com buraco, onde a volta pelas pontes faz a busca ficar longa.
+  warmUp() {
+    if (!this.holes.length || !this.nodes) return;
+    this.warming ??= warmEdges(this);
+    this.warming.next();
+  }
+
+  // A rota sai de onde o cálculo começou: descarta os pontos que já ficaram para trás.
+  dropPassed(from, path) {
+    while (path.length > 1 && this.link(from, path[1])) path.shift();
     return path;
   }
 

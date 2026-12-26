@@ -8,7 +8,8 @@ import { LeaderMarker } from './leader_marker.js';
 import { ZoneMarker } from './zone_marker.js';
 import { TeamMarkers } from './team_markers.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
-import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
+import { buildCollidersFromMap, getRampHeightAt, isOverHole } from './physics.js';
+import { clearBodyGroundFinder, setBodyGroundFinder } from './body_ground.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { shouldDetonateNear } from './proximity_fuse.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
@@ -20,6 +21,8 @@ import { createGroundSurface } from './ground_surface.js';
 import { createHorizon } from './map_horizon.js';
 import { PlayerShadows } from './player_shadows.js';
 import { Lanterns } from './lanterns.js';
+import { WaterSurface } from './water_surface.js';
+import { createPlant, createPlantShapes, isPlant } from './map_plants.js';
 
 // Trecho máximo que um projétil percorre antes de conferir acertos de novo (m).
 const MAX_ROCKET_PART_DISTANCE = 0.75;
@@ -58,6 +61,7 @@ export class World {
     this._initEffectPools();
     this.playerShadows = new PlayerShadows(this.group);
     this.findGroundBelow = (point) => this.getGroundBelow(point);
+    setBodyGroundFinder(this.findGroundBelow);
     this.scene.add(this.group);
   }
 
@@ -382,8 +386,13 @@ export class World {
       const trunkGeo = new THREE.CylinderGeometry(0.32, 0.44, 3.2, 6);
       const coneLowGeo = new THREE.ConeGeometry(2.1, 3.4, 6);
       const coneTopGeo = new THREE.ConeGeometry(1.5, 2.8, 6);
+      const plantShapes = createPlantShapes();
 
       for (const t of this.mapData.trees) {
+        if (isPlant(t)) {
+          this._addPlant(createPlant(t, plantShapes, this.materials), staticSources);
+          continue;
+        }
         const sc = t.scale ?? 1;
         const trunk = new THREE.Mesh(trunkGeo, this.materials.bark);
         trunk.position.set(t.x, 1.6 * sc, t.z);
@@ -408,6 +417,26 @@ export class World {
     }
     this.staticBatches = batchStaticMeshes(this.group, staticSources);
     this.spatialGrid = new SpatialMeshGrid(this.solidMeshes, 12);
+    this._addWater();
+  }
+
+  _addPlant(parts, staticSources) {
+    for (const mesh of parts) {
+      this._freezeStatic(mesh);
+      this.group.add(mesh);
+      staticSources.push(mesh);
+    }
+    this.solidMeshes.push(parts[0]);
+  }
+
+  _addWater() {
+    if (!this.mapData.waterZones?.length) return;
+    this.water = new WaterSurface(this.mapData.waterZones);
+    this.group.add(this.water.surface, this.water.tint);
+  }
+
+  updateWater(camera) {
+    this.water?.update(camera);
   }
 
   _addPracticeCourseMarkers() {
@@ -1801,7 +1830,8 @@ export class World {
       }
 
       // 2. Colisão vertical: chão (y=0), rampas inclinadas e topo/fundo de plataformas AABB
-      let floorY = r;
+      // Sobre um buraco, ou já abaixo do piso, só rampas e blocos seguram.
+      let floorY = prevY >= 0 && !isOverHole(this.mapData.groundHoles, g.x, g.z) ? r : -Infinity;
 
       // Rampas
       for (const ramp of this.ramps) {
@@ -2054,7 +2084,9 @@ export class World {
   }
 
   dispose() {
+    clearBodyGroundFinder(this.findGroundBelow);
     this._removeLanterns();
+    this.water?.dispose();
     this.setCompanyRoster([]);
     this.setHurricane(false);
     this.scene.remove(this.group);

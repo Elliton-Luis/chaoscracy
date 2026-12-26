@@ -2,11 +2,13 @@
 // Estruturado para facilitar balanceamento e futuras expansões (novas armas, skins, mapas, modos).
 
 import { BASE_WEAPONS } from './base_weapons.js';
+import { addCoupCover } from './coup_cover.js';
 import { HAIRSTYLES } from './hairstyles.js';
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 import { SKY_MAPS } from './sky_maps.js';
-import { EXTRA_MAPS, enhanceClassicMaps, enhanceSkyMaps, ensureRampFrontClearance } from './map_structures.js';
+import { EXTRA_MAPS } from './extra_maps.js';
+import { enhanceClassicMaps, enhanceSkyMaps, ensureRampFrontClearance } from './map_structures.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -2454,6 +2456,7 @@ for (const [mapId, route] of Object.entries(elevatedRoutes)) {
 
 for (const id of PLAYABLE_MAP_IDS) {
   ensureRampFrontClearance(MAPS[id], 1.8);
+  addCoupCover(MAPS[id]);
 }
 
 export const MATCH = {

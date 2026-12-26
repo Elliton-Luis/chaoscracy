@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js';
+import { findBodyGroundBelow } from './body_ground.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
 import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
 import { addBackpack, addBandana, addBearBeanie, addCleftChin, addHeadphones, addPoloDetails, addRoundCollar,
@@ -342,6 +343,10 @@ function disposeVisualTree(root) {
   geometries.forEach((g) => g.dispose());
   materials.forEach((m) => { m.map?.dispose(); m.dispose(); });
 }
+
+// Altura do centro do corpo caído sobre o chão, e a folga que getGroundBelow soma ao chão.
+const RAGDOLL_REST_HEIGHT = 0.18;
+const GROUND_PROBE_LIFT = 0.05;
 
 export class Player {
   constructor({
@@ -1151,7 +1156,7 @@ export class Player {
       x: this.x,
       y: this.y + 0.12,
       z: this.z,
-      floorY: Math.max(0, this.y) + 0.18,
+      floorY: this._findRagdollFloor(),
       vx: nx * kick + (Math.random() - 0.5) * 2.6,
       vy: (3.2 + Math.random() * 2.4) * Math.min(1.9, power),
       vz: nz * kick + (Math.random() - 0.5) * 2.6,
@@ -1179,6 +1184,12 @@ export class Player {
     if (this.nameTag) this.nameTag.visible = false;
     if (this.spotMarker) this.spotMarker.visible = false;
     if (this.shieldMesh) this.shieldMesh.visible = false;
+  }
+
+  // Sem mundo ativo (prévia do menu), o corpo repousa na altura em que morreu.
+  _findRagdollFloor() {
+    const ground = findBodyGroundBelow(this);
+    return (ground ? ground.y - GROUND_PROBE_LIFT : this.y) + RAGDOLL_REST_HEIGHT;
   }
 
   _stepRagdoll(dt) {

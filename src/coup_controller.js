@@ -11,6 +11,12 @@ import { PLAYER } from './config.js';
 const PUBLISH_MS = 1000;
 const USE_KEY = 'KeyE';
 
+// Os murinhos já estão no mapa: as Seções vêm dele, não de uma nova busca.
+function readPlaces({ spawns, coupSites, ...mapData }) {
+  if (!coupSites) return pickCoupPlaces(spawns, findZoneSpots({ spawns, ...mapData }));
+  return { ...pickCoupPlaces(spawns, coupSites), sites: coupSites };
+}
+
 // Liga a regra do Golpe de Estado ao jogo e à rede. Só o host tem a rodada (round).
 export class CoupController {
   constructor(game) {
@@ -45,7 +51,7 @@ export class CoupController {
     this.stop();
     if (!this.active) return;
     const { game } = this;
-    this.places = pickCoupPlaces(game.mapData.spawns, findZoneSpots(game.mapData));
+    this.places = readPlaces(game.mapData);
     if (game.isHost) this.round = this._createRound();
     game.coupState = {
       phase: 'prep', round: 0, attackTeam: 0, remainingMs: 0, sites: this.places.sites,

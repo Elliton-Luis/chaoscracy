@@ -319,7 +319,6 @@ export class UI {
     applyMenuTextures(document.querySelectorAll('.overlay'));
     this._updateMenuAppearanceLabel();
     this._updateMenuSelectedWeaponLabel();
-    this._renderRulesCatalog();
   }
 
   _loadProfile() {
@@ -531,7 +530,8 @@ export class UI {
       this.el.btnTestInfiniteAmmo.textContent = `Munição infinita: ${infinite ? 'ligada' : 'desligada'}`;
       this.el.btnTestInfiniteAmmo.setAttribute('aria-pressed', String(infinite));
     }
-    this._renderRulesCatalog();
+    // Fechada, a lista é montada na próxima abertura.
+    if (this.isRulesCatalogOpen()) this._renderRulesCatalog();
   }
 
   openRulesCatalog() {

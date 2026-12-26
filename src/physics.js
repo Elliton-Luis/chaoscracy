@@ -1,5 +1,10 @@
 // Física e colisões leves (cilindro vs AABB + rampas inclinadas + step-up automático em escadas).
 // Sem dependência de Three.js.
+import { isInWater, WATER } from './water.js';
+
+export function isOverHole(holes, x, z) {
+  return Boolean(holes?.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ));
+}
 
 export function buildCollidersFromMap(mapData) {
   const half = mapData.size / 2;
@@ -60,6 +65,7 @@ export function getRampHeightAt(ramp, x, z) {
 export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], surfaceOpts = null) {
   const radius = cfg.RADIUS;
   const height = cfg.HEIGHT;
+  const inWater = isInWater(state, surfaceOpts?.waterZones);
 
   // Direção desejada no plano XZ a partir do yaw do jogador
   const forwardX = -Math.sin(state.yaw);
@@ -119,7 +125,8 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   }
   state.momentum = momentum;
 
-  const maxSpeed = cfg.MOVE_SPEED * weaponMult * stanceMult * (1 + momentum);
+  const waterMult = inWater ? WATER.SPEED_MULTIPLIER : 1;
+  const maxSpeed = cfg.MOVE_SPEED * weaponMult * stanceMult * (1 + momentum) * waterMult;
   const targetVx = wishX * maxSpeed + (input.pullX ?? 0);
   const targetVz = wishZ * maxSpeed + (input.pullZ ?? 0);
 
@@ -136,7 +143,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 
   // Pulo com altura base 15% menor, recuperando 100% ao atingir o momentum máximo
   const jumpScale = Math.sqrt(0.85) + (1 - Math.sqrt(0.85)) * Math.min(1, (state.momentum ?? 0) / maxMomentum);
-  if (input.jump && state.grounded) {
+  if (!inWater && input.jump && state.grounded) {
     state.vy = cfg.JUMP_SPEED * jumpScale;
     state.grounded = false;
     if (wishLen > 0 && !input.crouch) {
@@ -158,10 +165,10 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
       state.vz = (state.vz / curSpd) * boosted;
     }
   } else if (cfg.flapWings) {
-    if (!state.grounded && jumpPressed && canFlap(state, surfaceOpts?.arenaHalfSize ?? Infinity)) {
+    if (!inWater && !state.grounded && jumpPressed && canFlap(state, surfaceOpts?.arenaHalfSize ?? Infinity)) {
       state.vy = Math.max(state.vy, cfg.JUMP_SPEED * FLAP_JUMP_RATIO);
     }
-  } else if (cfg.doubleJump && !state.grounded && !state._chaosAirJumpUsed && jumpPressed) {
+  } else if (!inWater && cfg.doubleJump && !state.grounded && !state._chaosAirJumpUsed && jumpPressed) {
     state._chaosAirJumpUsed = true;
     state.vy = cfg.JUMP_SPEED * jumpScale * 0.9;
   }
@@ -195,9 +202,11 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
       surfaceOpts?.applyWind?.(state, dt);
     } else {
       const dive = !state.grounded && input.crouch && cfg.diveGravity && state.vy <= 0 ? cfg.diveGravity : 1;
-      state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive;
+      const buoyancy = inWater ? WATER.GRAVITY_MULTIPLIER : 1;
+      state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive * buoyancy;
       surfaceOpts?.applyWind?.(state, dt);
       if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
+      if (inWater) state.vy = Math.max(state.vy, -WATER.MAX_FALL_SPEED);
     }
   }
 
@@ -252,6 +261,8 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 
 const MAX_STEP_HEIGHT = 0.42;
 const FLAP_JUMP_RATIO = 0.7;
+// A colisão da rampa deixa quem anda ao lado dela um pouco abaixo do piso; até aqui o piso ainda segura.
+const FLOOR_SNAP_DEPTH = 0.45;
 const FLAP_CEILING = 24;
 
 function canFlap(state, arenaHalfSize) {
@@ -407,8 +418,8 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramp
   state.grounded = false;
 
   // O piso visível termina na borda da arena. Não puxe de volta quem já caiu abaixo dele.
-  if (prevY >= 0 && state.y <= 0 && Math.abs(state.x) <= arenaHalfSize && Math.abs(state.z) <= arenaHalfSize &&
-      !holes?.some((h) => state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ)) {
+  if (prevY >= -FLOOR_SNAP_DEPTH && state.y <= 0 && Math.abs(state.x) <= arenaHalfSize && Math.abs(state.z) <= arenaHalfSize &&
+      !isOverHole(holes, state.x, state.z)) {
     state.y = 0;
     if (state.vy < 0) state.vy = 0;
     state.grounded = true;

@@ -63,10 +63,14 @@ function installBrowser(t) {
 
 const CORNERS = [[-27, -27], [27, -27], [-27, 27], [27, 27], [0, -27], [0, 27], [-27, 0], [27, 0]];
 
+// Pontos que pickCoupPlaces não escolheria: provam que as Seções vêm do mapa.
+const MAP_SITES = [{ x: -18, y: 0, z: 6 }, { x: 18, y: 0, z: -6 }];
+
 function openMap(id, objective) {
   return {
     id, name: id, size: 60, wallHeight: 7, wallThickness: 1, obstacles: [], ramps: [], trees: [], groundHoles: [],
     spawns: CORNERS.slice(0, 4).map(([x, z]) => ({ x, y: 0, z, yaw: 0 })),
+    coupSites: structuredClone(MAP_SITES),
     ...(objective === 'ctf' ? { flagTower: { x: 0, y: 4.7, z: 0 } } : {}),
   };
 }
@@ -925,6 +929,31 @@ test('comp. 7: a utilitária em espera não zera a instalação do convidado', a
   step(host);
   step(host, 1_100);
   assert.equal(coup(host).phase, 'armed');
+});
+
+// ---- Tasks 31 e 32 ----
+
+test('T-31 comp. 7: host e convidado usam as coupSites do mapa como Seções', async (t) => {
+  const { host, guest } = await guestMatch(t);
+  deliver(host, guest);
+  assert.deepEqual(coup(host).sites, MAP_SITES);
+  assert.deepEqual(guest.game.coupState.sites, MAP_SITES);
+});
+
+test('T-32 comp. 6: a água vale para o jogador local e para o boneco que o host move', async (t) => {
+  const host = await createHost(t);
+  join(host, 'b');
+  start(host);
+  const pool = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
+  Object.assign(host.game.mapData, { groundHoles: [pool], waterZones: [{ ...pool, surfaceY: -0.7, floorY: -20 }] });
+  player(host, 'b').isDummy = true;
+  for (const id of ['a', 'b']) {
+    place(host, id, id === 'a' ? -3 : 3, 0);
+    Object.assign(player(host, id), { y: -3, grounded: false });
+  }
+  step(host);
+  const slowFall = -0.45 * PLAYER.GRAVITY / 64;
+  for (const id of ['a', 'b']) assert.ok(Math.abs(player(host, id).vy - slowFall) < 1e-9, `${id}: ${player(host, id).vy}`);
 });
 
 // ---- Outros objetivos ----

@@ -67,6 +67,15 @@ function openMap(id, objective) {
   };
 }
 
+function fakeWorld() {
+  return stub({
+    hunter: null, company: null, hurricane: null, playerShadows: stub(), rockets: new Map(), grenades: new Map(),
+    getRandomSpawnPoint: () => ({ x: -27, y: 0, z: -27, yaw: 0 }),
+    getColliders: () => [], getRamps: () => [], getSolidMeshes: () => [], getRocketHitMeshes: () => [],
+    getGroundBelow: (p) => ({ x: p.x, y: 0, z: p.z }),
+  });
+}
+
 function createPeer(t, id) {
   const outbox = [];
   const { ui, calls } = fakeUi();
@@ -96,13 +105,12 @@ function createPeer(t, id) {
       broadcastEvent: (msg, except) => push(null, msg, except),
       sendEvent: (peerId, msg) => push(peerId, msg),
     }),
-    world: stub({
-      hunter: null, company: null, hurricane: null, playerShadows: stub(), rockets: new Map(), grenades: new Map(),
-      getRandomSpawnPoint: () => ({ x: -27, y: 0, z: -27, yaw: 0 }),
-      getColliders: () => [], getRamps: () => [], getSolidMeshes: () => [], getRocketHitMeshes: () => [],
-      getGroundBelow: (p) => ({ x: p.x, y: 0, z: p.z }),
-    }),
-    _loadMap(mapId) { this.mapData = openMap(mapId, this._matchObjective); },
+    world: fakeWorld(),
+    // Como o jogo: sair da partida libera o World, e carregar o mapa monta outro.
+    _loadMap(mapId) {
+      this.mapData = openMap(mapId, this._matchObjective);
+      this.world ??= fakeWorld();
+    },
     _positionMenuCamera() {}, _syncCamera() {}, _spawnLocalDeathRagdoll() {}, _setCustomizePreview() {},
     _updateLook() {}, _updateScopeFov() {}, _updateRemotePlayers() {}, _updateFirstPersonWeaponSprite() {},
   });

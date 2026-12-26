@@ -23,6 +23,8 @@ import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game, computeWeaponDamage, computeDistanceFalloff } from '../src/game.js';
 import { EXTRA_CHAOS_RULES, adjustChaosMovement } from '../src/extra_chaos.js';
+import { makeUndergroundTunnel } from '../src/map_structures.js';
+import { match, openMap, place, run } from './fake_party_game.js';
 
 test('link de convite preenche o código e aceita links antigos', () => {
   const invite = new URL(createRoomInviteUrl({ origin: 'https://example.com', pathname: '/jogo/' }, 'd-abc234'));
@@ -1537,6 +1539,133 @@ test('Caçador pula um caixote baixo e usa uma rampa para alcançar um piso alto
   assert.equal(reached, player);
   assert.ok(climber.y >= 2.8);
   climber.dispose();
+});
+
+// Task 36: o Caçador pelo caminho do jogo (World real e quadros do host), num mapa com buraco.
+const MOAT = { minZ: -3, maxZ: 3, surfaceY: -0.7, floorY: -2.8 };
+const stone = (x, y, z, w, h, d) => ({ x, y, z, w, h, d, mat: 'darkStone' });
+// Fosso de um lado ao outro, com a ponte em x 15..19 e uma rampa de saída que sobe até ela.
+function moatMap() {
+  const zones = [{ ...MOAT, minX: -30, maxX: 15 }, { ...MOAT, minX: 19, maxX: 30 }];
+  return {
+    groundHoles: zones, waterZones: zones,
+    obstacles: [stone(0, -3.1, 0, 60, 0.6, 6.8), stone(0, -1.425, -3.2, 60, 2.75, 0.4), stone(0, -1.425, 3.2, 60, 2.75, 0.4),
+      stone(15.2, -1.425, 0, 0.4, 2.75, 6), stone(18.8, -1.425, 0, 0.4, 2.75, 6)],
+    ramps: [{ minX: 8, maxX: 15, minZ: 0.6, maxZ: 3, yLow: -2.8, yHigh: 0, dir: '+x' }],
+  };
+}
+
+// O alvo é o "b"; os outros ficam protegidos, e o Caçador os ignora.
+async function hunt(t, terrain, start, target) {
+  const host = await match(t);
+  const spawns = Array.from({ length: 4 }, () => ({ x: start.x, y: 0, z: start.z, yaw: 0 }));
+  const map = openMap('hunt', 'deathmatch', { ...terrain, spawns });
+  Object.assign(host.game, { mapData: map, world: new World(host.game.scene, map) });
+  t.after(() => host.game.world.dispose());
+  for (const id of ['a', 'c', 'd']) {
+    place(host, id, -27, 27);
+    host.game.players.get(id).spawnProtectionTimer = 1e9;
+  }
+  place(host, 'b', target.x, target.z, target.y);
+  host.game.world.setCompanyRoster(['hunter'], host.game.players);
+  // As regras da sala Caos trocam a lista de monstros; aqui só o Caçador do teste fica em campo.
+  host.game.world.setCompanyRoster = () => {};
+  const { hunter } = host.game.world;
+  Object.assign(hunter, { x: start.x, y: start.y, z: start.z });
+  return { host, hunter, victim: host.game.players.get('b') };
+}
+
+// Anda até o alvo morrer, chamando `watch` a cada quadro.
+function chase({ host, hunter, victim }, watch = () => {}, seconds = 30) {
+  for (let i = 0; i < seconds * 20 && victim.alive; i++) {
+    run(host, 50);
+    assert.ok(hunter.y > -4.3, `Caçador no vazio: ${hunter.x.toFixed(1)},${hunter.y.toFixed(1)},${hunter.z.toFixed(1)}`);
+    watch(hunter);
+  }
+  return !victim.alive;
+}
+
+test('T-36 comp. 5: o Caçador não anda sobre o fosso e dá a volta pela ponte', async (t) => {
+  const scene = await hunt(t, moatMap(), { x: 0, y: 0, z: -12 }, { x: 0, y: 0, z: 12 });
+  const overAir = [];
+  const reached = chase(scene, ({ x, y, z }) => {
+    if (Math.abs(z) < 2.5 && (x < 14.5 || x > 19.5 || y < -0.1)) overAir.push(`${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`);
+  });
+  assert.deepEqual(overAir.slice(0, 3), []);
+  assert.ok(reached, `parou em ${scene.hunter.x.toFixed(1)},${scene.hunter.z.toFixed(1)}`);
+});
+
+const tunnel = makeUndergroundTunnel({ x: 0, z: 0, axis: 'x', chamberLen: 20, rampLen: 7.5, width: 4.8, depth: 3.8 });
+for (const [name, terrain, inside] of [
+  ['no fosso', moatMap(), { x: -10, y: -2.8, z: -1 }],
+  ['no túnel', tunnel, { x: 0, y: -3.8, z: 0 }],
+]) {
+  test(`T-36 comp. 6: o Caçador desce pela rampa, alcança o alvo ${name} e depois sai`, async (t) => {
+    const scene = await hunt(t, terrain, { x: 0, y: 0, z: -12 }, inside);
+    assert.ok(chase(scene), `não alcançou: ${scene.hunter.x.toFixed(1)},${scene.hunter.y.toFixed(1)},${scene.hunter.z.toFixed(1)}`);
+    assert.ok(scene.hunter.y < -2, `matou de ${scene.hunter.y}`);
+    const next = scene.host.game.players.get('c');
+    place(scene.host, 'c', 0, 14);
+    assert.ok(chase({ ...scene, victim: next }), `preso em ${scene.hunter.x.toFixed(1)},${scene.hunter.y.toFixed(1)},${scene.hunter.z.toFixed(1)}`);
+    assert.ok(Math.abs(scene.hunter.y) < 0.1);
+  });
+}
+
+test('T-36 comp. 7: na água o Caçador anda a 55% da velocidade', async (t) => {
+  // Metros andados em 1 s, depois de 2 s para acordar e pegar velocidade.
+  const travel = async (start, target) => {
+    const { host, hunter } = await hunt(t, moatMap(), start, target);
+    run(host, 2000);
+    const from = { x: hunter.x, z: hunter.z };
+    run(host, 1000);
+    return Math.hypot(hunter.x - from.x, hunter.z - from.z);
+  };
+  const wet = await travel({ x: -28, y: -2.8, z: -1.5 }, { x: 5, y: -2.8, z: -1.5 });
+  const dry = await travel({ x: -28, y: 0, z: -12 }, { x: 5, y: 0, z: -12 });
+  assert.ok(Math.abs(wet / dry - 0.55) < 0.06, `${(wet / dry).toFixed(2)} (${wet.toFixed(2)} e ${dry.toFixed(2)} m)`);
+});
+
+const stepGame = (host, steps) => { for (let i = 0; i < steps; i++) host.game._fixedUpdate(1 / 60); };
+// Passos de jogo até a rota do Caçador terminar no alvo; Infinity se passar do limite.
+function stepsUntilRoute({ host, hunter, victim }, limit) {
+  for (let step = 1; step <= limit; step++) {
+    stepGame(host, 1);
+    const end = hunter.route.at(-1);
+    if (end && Math.hypot(end.x - victim.x, end.z - victim.z) < 1.5) return step;
+  }
+  return Infinity;
+}
+
+test('T-36 comp. 9: com o trecho livre o Caçador anda direto para o alvo logo que acorda', async (t) => {
+  const { host, hunter } = await hunt(t, {}, { x: 0, y: 0, z: -12 }, { x: 0, y: 0, z: 12 });
+  stepGame(host, 90);
+  assert.ok(hunter.z > -11.5 && Math.abs(hunter.x) < 0.5, `${hunter.x.toFixed(2)},${hunter.z.toFixed(2)}`);
+});
+
+test('T-36 comp. 9 e 10: no castelo a primeira rota sai em 3 s, a seguinte em 1 s, sem o Caçador parar', async (t) => {
+  const castle = MAPS.canyon_fortress;
+  const [north, south] = [...castle.coupSites].sort((a, b) => a.z - b.z);
+  const scene = await hunt(t, castle, castle.spawns[0], north);
+  const first = stepsUntilRoute(scene, 180);
+  assert.ok(first <= 180, 'a primeira rota não saiu em 180 passos');
+  stepGame(scene.host, 90);
+  place(scene.host, 'b', south.x, south.z);
+  const stalled = [];
+  let next = Infinity;
+  for (let step = 1; step <= 60 && next === Infinity; step++) {
+    const from = { x: scene.hunter.x, z: scene.hunter.z };
+    if (stepsUntilRoute(scene, 1) === 1) next = step;
+    if (Math.hypot(scene.hunter.x - from.x, scene.hunter.z - from.z) < 0.02) stalled.push(step);
+  }
+  assert.ok(next <= 60, 'a rota nova não saiu em 60 passos');
+  assert.deepEqual(stalled, [], 'parado enquanto a rota nova não ficava pronta');
+});
+
+test('T-36 comp. 11: o jogo passa o mapData ao step do Caçador', async (t) => {
+  const { host, hunter } = await hunt(t, {}, { x: 0, y: 0, z: -12 }, { x: 0, y: 0, z: 12 });
+  const step = t.mock.method(hunter, 'step');
+  stepGame(host, 1);
+  assert.ok(step.mock.calls[0]?.arguments.includes(host.game.mapData));
 });
 
 test('Guardião mira no mais próximo e seu cristal marca outro jogador antes do impacto', () => {

@@ -19,6 +19,38 @@ html, body {
 #canvas-container {
   position: fixed;
   inset: 0;
+  overflow: hidden;
+  background: #696568;
+}
+
+/* Fundo do menu: aparece sem JavaScript. A margem negativa esconde a borda durante o movimento. */
+#canvas-container::before {
+  content: '';
+  position: absolute;
+  inset: -5%;
+  z-index: -1;
+  /* A cor média da imagem aparece enquanto ela não chega. */
+  background: #696568 url('/menu-bg.webp') center / cover no-repeat;
+  animation: menu-background-drift 30s ease-in-out infinite alternate;
+}
+
+#canvas-container:has(canvas:not([hidden]))::before {
+  display: none;
+}
+
+@keyframes menu-background-drift {
+  from { transform: translate(-2%, 0) scale(1.01); }
+  to { transform: translate(2%, -1%) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #canvas-container::before {
+    animation: none;
+  }
+}
+
+#canvas-container canvas[hidden] {
+  display: none;
 }
 
 #canvas-container canvas {

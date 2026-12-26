@@ -10,6 +10,9 @@ const SPEED = 5.0;
 const BODY_RADIUS = 0.55;
 const HUNTER_PHYSICS = { ...PLAYER, HEIGHT: HUNTER_HEIGHT, RADIUS: HUNTER_RADIUS, MOVE_SPEED: SPEED, JUMP_SPEED_BOOST: 1 };
 const EMPTY_RAMPS = [];
+const NO_TERRAIN = {};
+// Abaixo disto, ou do fundo mais fundo do mapa, é queda no vazio.
+const VOID_DEPTH = -3;
 const UP = new THREE.Vector3(0, 1, 0);
 
 function sculpt(parent, material, define) {
@@ -137,9 +140,11 @@ function buildAura() {
 
 export class ImmortalHunter {
   constructor(scene, spawn) {
+    this.home = { x: spawn.x, y: spawn.y, z: spawn.z };
     Object.assign(this, { scene, x: spawn.x, y: spawn.y, z: spawn.z, yaw: 0, pitch: 0,
       vx: 0, vy: 0, vz: 0, grounded: true, slowTime: 0, wakeTime: 1.2, stride: 0, pace: 0 });
     this.route = [];
+    this.search = null;
     this.replanIn = 0;
     this.moveInput = { moveX: 0, moveZ: 0, jump: false, speedMult: 1 };
     this.root = new THREE.Group();
@@ -161,11 +166,14 @@ export class ImmortalHunter {
     this.root.updateMatrixWorld(true);
   }
 
-  step(dt, players, half, colliders, ramps = EMPTY_RAMPS) {
+  // terrain é o mapa: dele saem groundHoles e waterZones.
+  step(dt, players, half, colliders, ramps = EMPTY_RAMPS, terrain = NO_TERRAIN) {
+    const { groundHoles, waterZones } = terrain;
+    const lowest = ramps.reduce((deepest, ramp) => Math.min(deepest, ramp.yLow - 1), VOID_DEPTH);
     let target;
     let best = Infinity;
     for (const player of players.values()) {
-      if (!player.alive || player.isDummy || player.y < -3 || player.spawnProtectionTimer > 0) continue;
+      if (!player.alive || player.isDummy || player.y < lowest || player.spawnProtectionTimer > 0) continue;
       const distance = (player.x - this.x) ** 2 + (player.y - this.y) ** 2 + (player.z - this.z) ** 2;
       if (distance < best) { target = player; best = distance; }
     }
@@ -182,20 +190,13 @@ export class ImmortalHunter {
       if (distance > 0.01) facing = Math.atan2(dx, dz);
       this.pitch = -Math.atan2(target.y + 1.4 - (this.y + 2.95), Math.max(1, distance));
       if (this.wakeTime === 0) {
-        if (!this.navigation) this.navigation = new HunterNavigation(colliders, ramps, half);
-        this.replanIn -= dt;
-        const movedGoal = this.goal && Math.hypot(target.x - this.goal.x, target.y - this.goal.y, target.z - this.goal.z) > 1.2;
-        const stuck = this.slowTime <= 0 && Math.hypot(this.vx, this.vz) < 0.3;
-        if (this.grounded && (target !== this.routeTarget || (this.replanIn <= 0 && (!this.route.length || movedGoal || stuck)))) {
-          this.routeTarget = target;
-          this.goal = { x: target.x, y: Math.max(0, target.y), z: target.z };
-          this.route = this.navigation.route(this, this.goal);
-          this.replanIn = 0.34;
-        }
+        const goal = { x: target.x, y: groundHoles?.length ? target.y : Math.max(0, target.y), z: target.z };
+        this.updateRoute(dt, target, goal, { colliders, ramps, half, holes: groundHoles });
         while (this.route.length && Math.hypot(this.x - this.route[0].x, this.y - this.route[0].y, this.z - this.route[0].z) < 0.36) {
           this.route.shift();
         }
-        const next = this.route[0];
+        // Sem rota pronta, anda direto se o trecho é livre; se não é, espera.
+        const next = this.route[0] ?? (this.navigation.canGoStraight(this, goal) ? goal : null);
         if (next) {
           const mx = next.x - this.x;
           const mz = next.z - this.z;
@@ -208,9 +209,11 @@ export class ImmortalHunter {
     } else {
       this.route.length = 0;
       this.routeTarget = null;
+      this.search = null;
     }
     // Impulsos ainda deslocam o Caçador, mas passam pelas mesmas colisões dos jogadores.
-    stepPlayerPhysics(this, input, colliders, dt, HUNTER_PHYSICS, ramps);
+    stepPlayerPhysics(this, input, colliders, dt, HUNTER_PHYSICS, ramps, { groundHoles, waterZones });
+    if (this.y < lowest) Object.assign(this, this.home, { vx: 0, vy: 0, vz: 0 });
     this.yaw = facing;
     this.x = THREE.MathUtils.clamp(this.x, -half, half);
     this.z = THREE.MathUtils.clamp(this.z, -half, half);
@@ -222,6 +225,33 @@ export class ImmortalHunter {
       return target;
     }
     return null;
+  }
+
+  // A busca da rota avança um pouco por passo; até ela acabar, vale a rota atual.
+  updateRoute(dt, target, goal, { colliders, ramps, half, holes }) {
+    if (this.navigation?.colliders !== colliders) {
+      this.navigation = new HunterNavigation(colliders, ramps, half, holes);
+      this.search = null;
+    }
+    if (this.search && !this.routeTarget.alive) this.search = null;
+    this.replanIn -= dt;
+    const movedGoal = this.goal && Math.hypot(goal.x - this.goal.x, goal.y - this.goal.y, goal.z - this.goal.z) > 1.2;
+    const stuck = this.slowTime <= 0 && Math.hypot(this.vx, this.vz) < 0.3;
+    const wantsRoute = target !== this.routeTarget || (this.replanIn <= 0 && (!this.route.length || movedGoal || stuck));
+    if (!this.search && this.grounded && wantsRoute) {
+      this.routeTarget = target;
+      this.goal = goal;
+      this.search = this.navigation.plan({ x: this.x, y: this.y, z: this.z }, goal);
+      this.replanIn = 0.34;
+    }
+    if (!this.search) {
+      this.navigation.warmUp();
+      return;
+    }
+    const result = this.search.next();
+    if (!result.done) return;
+    this.route = this.navigation.dropPassed(this, result.value);
+    this.search = null;
   }
 
   contains(x, y, z, padding = 0) {
