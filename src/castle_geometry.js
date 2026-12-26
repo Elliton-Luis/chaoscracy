@@ -1,13 +1,8 @@
 // Caixas e rampas do castelo descritas pelas bordas, com giro em quartos de volta.
 
-export function makeBox(minX, maxX, minY, maxY, minZ, maxZ, mat) {
-  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2,
-    w: maxX - minX, h: maxY - minY, d: maxZ - minZ, mat };
-}
+import { makeBox, makeRamp } from './map_blocks.js';
 
-export function makeRamp(minX, maxX, yLow, yHigh, minZ, maxZ, dir, mat) {
-  return { minX, maxX, minZ, maxZ, yLow, yHigh, dir, mat };
-}
+export { makeBox, makeRamp };
 
 const NEXT_DIRECTION = { '+x': '+z', '+z': '-x', '-x': '-z', '-z': '+x' };
 

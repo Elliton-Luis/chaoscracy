@@ -783,25 +783,6 @@ export function enhanceClassicMaps(maps) {
     ]);
     maps.snow_fort.summary = `${maps.snow_fort.size}×${maps.snow_fort.size} · Iglus, forte, casa 2 andares, túnel ártico e torre 20m`;
   }
-
-  // ice_rink: size 100 (half = 50), casa de gelo escura com pedra e neve + torre de vigia + túnel sob o lago + colunatas!
-  if (maps.ice_rink) {
-    applyStructure(maps.ice_rink, makeIceHouse({ x: -38, z: 38, w: 11.5, d: 10.5, floors: 2 }));
-    applyStructure(maps.ice_rink, makeIceHouse({ x: 38, z: -38, w: 11.0, d: 10.0, floors: 2 }));
-    applyStructure(maps.ice_rink, makePureParkourTower({ x: -39, z: -18, height: 18, size: 5.4, mat: 'darkStone', trimMat: 'snow', padMat: 'wood' }));
-    applyStructure(maps.ice_rink, makeUndergroundTunnel({ x: 0, z: 39, axis: 'x', chamberLen: 18, rampLen: 7.2, width: 4.4, depth: 3.5, mat: 'darkStone', floorMat: 'concrete' }));
-    maps.ice_rink.obstacles.push(
-      ...makePillarColonnade({ x: 39, z: 0, count: 4, spacing: 4.6, axis: 'z', height: 6.2, mat: 'darkStone', withBeam: true }),
-      ...makeStackedCrates({ x: 38, z: 38, mat: 'darkStone', altMat: 'snow', variant: 0 }),
-      ...makeStackedCrates({ x: -38, z: -38, mat: 'crate', altMat: 'ice', variant: 1 }),
-    );
-    addTrees(maps.ice_rink, [
-      { x: -45, z: -30, scale: 1.15 }, { x: 45, z: 20, scale: 1.15 },
-      { x: -45, z: 16, scale: 1.1 }, { x: 45, z: -16, scale: 1.1 },
-      { x: -22, z: -44, scale: 1.1 }, { x: 22, z: 44, scale: 1.1 },
-    ]);
-    maps.ice_rink.summary = `${maps.ice_rink.size}×${maps.ice_rink.size} · Lago congelado, casas de pedra, túnel e torre 18m`;
-  }
 }
 
 // Popula os mapas celestes (sem árvores) com prédios, estruturas industriais e pilhas de caixas

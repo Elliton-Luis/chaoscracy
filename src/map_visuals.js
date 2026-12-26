@@ -89,7 +89,7 @@ const MAP_VISUALS = {
     sun: { color: 0xe4f4ff, intensity: 1.55, direction: { x: 0.44, y: 0.62, z: -0.6 } },
     hemisphere: { sky: 0xd6f6ff, ground: 0x565aa0, intensity: 1.3 },
     fill: { color: 0xff8ad8, intensity: 0.55 },
-    accent: 0xec74b8,
+    accent: 0xd8453a,
     clouds: 0xd8fff6,
     silhouette: 'mountains',
   },

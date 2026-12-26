@@ -1424,11 +1424,17 @@ export function createMapPreviewDataURL(mapId) {
       ctx.lineTo(tx + 11, ty + 2);
       ctx.fill();
     }
-    // Guarita central de madeira
+    // Torre de vigia de 3 andares com duas pontes
     ctx.fillStyle = '#7c4d28';
-    ctx.fillRect(62, 34, 36, 22);
+    ctx.fillRect(67, 14, 26, 46);
+    ctx.fillRect(34, 43, 92, 3);
     ctx.fillStyle = '#9a3412';
-    ctx.fillRect(58, 30, 44, 5);
+    ctx.fillRect(63, 9, 34, 5);
+    ctx.fillStyle = '#2b1a0c';
+    for (const wy of [20, 33, 49]) {
+      ctx.fillRect(71, wy, 6, 5);
+      ctx.fillRect(83, wy, 6, 5);
+    }
   } else if (mapId === 'pyramid_oasis') {
     const grad = ctx.createLinearGradient(0, 0, 0, 52);
     grad.addColorStop(0, '#5ea1d4');
@@ -1547,6 +1553,16 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(26, 44, 10, 12);
     ctx.fillRect(122, 44, 10, 12);
     ctx.fillRect(74, 46, 12, 10);
+    // Minarete
+    ctx.fillStyle = '#e2c48f';
+    ctx.fillRect(72, 12, 16, 44);
+    ctx.fillRect(68, 24, 24, 4);
+    ctx.fillStyle = '#8a5a44';
+    ctx.fillRect(75, 6, 10, 6);
+    ctx.fillRect(79, 1, 2, 5);
+    ctx.fillStyle = '#3f2814';
+    ctx.fillRect(77, 16, 6, 7);
+    ctx.fillRect(77, 34, 6, 7);
   } else if (mapId === 'cargo_dock') {
     const grad = ctx.createLinearGradient(0, 0, 0, 50);
     grad.addColorStop(0, '#5f92bd');
@@ -1564,11 +1580,15 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(108, 38, 38, 18);
     ctx.fillStyle = '#b45309';
     ctx.fillRect(112, 22, 32, 16);
-    // Passarela central
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(58, 30, 44, 8);
-    ctx.fillRect(62, 38, 5, 18);
-    ctx.fillRect(93, 38, 5, 18);
+    // Guindaste de pórtico com contêiner pendurado
+    ctx.fillStyle = '#e8590c';
+    ctx.fillRect(52, 8, 5, 48);
+    ctx.fillRect(103, 8, 5, 48);
+    ctx.fillRect(46, 6, 68, 6);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(79, 12, 2, 16);
+    ctx.fillStyle = '#4d7c0f';
+    ctx.fillRect(68, 28, 24, 12);
   } else if (mapId === 'sky_foundry' || mapId === 'sky_citadel') {
     ctx.fillStyle = mapId === 'sky_foundry' ? '#83afd1' : '#bea3ce';
     ctx.fillRect(0, 0, w, 80);
@@ -1593,15 +1613,38 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
     ctx.fillRect(20, 54, 42, 4);
     ctx.fillRect(92, 64, 52, 4);
-    // Pavilhão central e cabanas de madeira
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(62, 34, 36, 18);
-    ctx.fillStyle = '#854d27';
-    ctx.fillRect(14, 38, 26, 16);
-    ctx.fillRect(120, 38, 26, 16);
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(12, 35, 30, 4);
-    ctx.fillRect(118, 35, 30, 4);
+    const drawShape = (color, points) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      points.forEach(([px, py]) => ctx.lineTo(px, py));
+      ctx.fill();
+    };
+    // Icebergs de degraus
+    for (const [px, base] of [[6, 56], [134, 54]]) {
+      drawShape('#eef9ff', [[px, base], [px + 4, base - 16], [px + 9, base - 16], [px + 12, base - 30],
+        [px + 17, base - 30], [px + 22, base]]);
+    }
+    // Quebra-gelo: casco vermelho com a proa que afina
+    drawShape('#b8362c', [[30, 46], [118, 46], [136, 42], [122, 62], [36, 62]]);
+    drawShape('#7a5230', [[30, 44], [118, 44], [136, 40], [136, 42], [118, 46], [30, 46]]);
+    // Casaria, ponte de comando e chaminé
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(40, 32, 30, 12);
+    ctx.fillRect(40, 20, 20, 12);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(42, 23, 16, 4);
+    ctx.fillRect(38, 18, 24, 3);
+    ctx.fillStyle = '#b8362c';
+    ctx.fillRect(44, 8, 9, 10);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(44, 6, 9, 3);
+    // Mastro com vergas
+    ctx.fillStyle = '#5b3a1e';
+    ctx.fillRect(98, 8, 3, 36);
+    ctx.fillRect(89, 18, 21, 2);
+    ctx.fillRect(93, 12, 13, 2);
+    // Gelo que prende o casco
+    drawShape('#eef9ff', [[30, 66], [44, 56], [58, 62], [74, 57], [92, 63], [112, 56], [128, 65]]);
   } else {
     // snow_fort
     const grad = ctx.createLinearGradient(0, 0, 0, 50);
@@ -1611,14 +1654,21 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(0, 0, w, 50);
     ctx.fillStyle = '#dde9f3';
     ctx.fillRect(0, 50, w, 30);
-    // Forte nevado central + pinheiros
+    // Torre de radar atrás da muralha do forte, hangar e pinheiros
+    ctx.fillStyle = '#6b4a2f';
+    ctx.fillRect(74, 14, 12, 30);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(68, 8, 24, 6);
     ctx.fillStyle = '#64748b';
-    ctx.fillRect(64, 24, 32, 30);
+    ctx.fillRect(48, 36, 64, 20);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(62, 22, 36, 4);
+    ctx.fillRect(48, 33, 64, 4);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(74, 44, 12, 12);
     ctx.fillStyle = '#475569';
-    ctx.fillRect(22, 42, 30, 14);
-    ctx.fillRect(108, 42, 30, 14);
+    ctx.fillRect(118, 30, 22, 26);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(116, 27, 26, 4);
     for (const tx of [14, 146]) {
       ctx.fillStyle = '#1e3a2f';
       ctx.beginPath();

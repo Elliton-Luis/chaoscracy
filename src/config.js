@@ -3,10 +3,15 @@
 
 import { BASE_WEAPONS } from './base_weapons.js';
 import { addCoupCover } from './coup_cover.js';
+import { addForestPieces } from './forest_map.js';
+import { addTownPieces } from './town_map.js';
+import { createIceRinkMap } from './ice_map.js';
 import { HAIRSTYLES } from './hairstyles.js';
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 import { SKY_MAPS } from './sky_maps.js';
+import { addDockStructures } from './dock_map.js';
+import { addSnowStructures } from './snow_map.js';
 import { EXTRA_MAPS } from './extra_maps.js';
 import { enhanceClassicMaps, enhanceSkyMaps, ensureRampFrontClearance } from './map_structures.js';
 
@@ -1985,37 +1990,37 @@ export const MAPS = {
       { x: 3.4, y: 0.5, z: -1.8, w: 1.6, h: 1.0, d: 1.6, mat: 'wood' },
 
       // ---- Anel interno do labirinto semi-aberto (paredes de madeira com janelas e passagens) ----
-      ...makeHoledWall({ x: 0, yBase: 0, z: -10, length: 12, height: 3.1, thickness: 0.75, axis: 'x', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
-      ...makeHoledWall({ x: 0, yBase: 0, z: 10, length: 12, height: 3.1, thickness: 0.75, axis: 'x', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
-      ...makeHoledWall({ x: -10, yBase: 0, z: 0, length: 11, height: 3.1, thickness: 0.75, axis: 'z', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
-      ...makeHoledWall({ x: 10, yBase: 0, z: 0, length: 11, height: 3.1, thickness: 0.75, axis: 'z', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: -10, length: 12, height: 3.6, thickness: 0.75, axis: 'x', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: 10, length: 12, height: 3.6, thickness: 0.75, axis: 'x', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: -10, yBase: 0, z: 0, length: 11, height: 3.6, thickness: 0.75, axis: 'z', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 10, yBase: 0, z: 0, length: 11, height: 3.6, thickness: 0.75, axis: 'z', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
 
       // ---- Corredores externos do labirinto semi-aberto (paliçadas de madeira com várias rotas) ----
       // Quadrante Noroeste
-      { x: -18, y: 1.5, z: -8, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
-      { x: -11, y: 1.5, z: -18, w: 10, h: 3.0, d: 0.8, mat: 'wood' },
-      { x: -26, y: 1.5, z: -2, w: 8, h: 3.0, d: 0.8, mat: 'wood' },
+      ...makeHoledWall({ x: -18, z: -8, length: 10, height: 3.6, thickness: 0.8, axis: 'z', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: -11, z: -18, length: 10, height: 3.6, thickness: 0.8, axis: 'x', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      { x: -26, y: 1.8, z: -2, w: 8, h: 3.6, d: 0.8, mat: 'wood' },
 
       // Quadrante Nordeste
-      { x: 18, y: 1.5, z: -8, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
-      { x: 11, y: 1.5, z: -18, w: 10, h: 3.0, d: 0.8, mat: 'wood' },
-      { x: 26, y: 1.5, z: -2, w: 8, h: 3.0, d: 0.8, mat: 'wood' },
+      ...makeHoledWall({ x: 18, z: -8, length: 10, height: 3.6, thickness: 0.8, axis: 'z', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 11, z: -18, length: 10, height: 3.6, thickness: 0.8, axis: 'x', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      { x: 26, y: 1.8, z: -2, w: 8, h: 3.6, d: 0.8, mat: 'wood' },
 
       // Quadrante Sudoeste
-      { x: -18, y: 1.5, z: 10, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
-      { x: -12, y: 1.5, z: 19, w: 9, h: 3.0, d: 0.8, mat: 'wood' },
-      { x: -26, y: 1.5, z: 14, w: 7, h: 3.0, d: 0.8, mat: 'wood' },
+      ...makeHoledWall({ x: -18, z: 10, length: 10, height: 3.6, thickness: 0.8, axis: 'z', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: -12, z: 19, length: 9, height: 3.6, thickness: 0.8, axis: 'x', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      { x: -26, y: 1.8, z: 14, w: 7, h: 3.6, d: 0.8, mat: 'wood' },
       // Plataformas camufladas dentro da copa das árvores + painel falso na paliçada
       { x: -31.8, y: 3.1, z: 6.0, w: 2.6, h: 0.3, d: 2.6, mat: 'wood' },
       { x: 31.8, y: 3.1, z: 6.0, w: 2.6, h: 0.3, d: 2.6, mat: 'wood' },
-      { x: 0, y: 1.5, z: -28.5, w: 5.0, h: 3.0, d: 0.65, mat: 'wood', noCollision: true },
-      { x: -2.8, y: 1.5, z: -31.5, w: 0.65, h: 3.0, d: 6.0, mat: 'wood' },
-      { x: 2.8, y: 1.5, z: -31.5, w: 0.65, h: 3.0, d: 6.0, mat: 'wood' },
+      { x: 0, y: 1.8, z: -28.5, w: 5.0, h: 3.6, d: 0.65, mat: 'wood', noCollision: true },
+      { x: -2.8, y: 1.8, z: -31.5, w: 0.65, h: 3.6, d: 6.0, mat: 'wood' },
+      { x: 2.8, y: 1.8, z: -31.5, w: 0.65, h: 3.6, d: 6.0, mat: 'wood' },
 
       // Quadrante Sudeste
-      { x: 18, y: 1.5, z: 10, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
-      { x: 12, y: 1.5, z: 19, w: 9, h: 3.0, d: 0.8, mat: 'wood' },
-      { x: 26, y: 1.5, z: 14, w: 7, h: 3.0, d: 0.8, mat: 'wood' },
+      ...makeHoledWall({ x: 18, z: 10, length: 10, height: 3.6, thickness: 0.8, axis: 'z', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 12, z: 19, length: 9, height: 3.6, thickness: 0.8, axis: 'x', holeWidth: 2.4, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      { x: 26, y: 1.8, z: 14, w: 7, h: 3.6, d: 0.8, mat: 'wood' },
 
       // Caixotes e suprimentos do acampamento nos corredores
       { x: -14, y: 0.8, z: -13, w: 2.2, h: 1.6, d: 2.0, mat: 'crate' },
@@ -2283,74 +2288,7 @@ export const MAPS = {
     ],
   },
 
-  ice_rink: {
-    id: 'ice_rink',
-    name: 'Lago Congelado',
-    summary: '76×76 · Chão de gelo escorregadio (tudo desliza!)',
-    size: 76,
-    wallHeight: 5.8,
-    wallThickness: 1.2,
-    skyColor: 0xaad4f5,
-    fogColor: 0xcce8fa,
-    floorMat: 'ice',
-    perimeterMat: 'snowWall',
-    icePhysics: true,
-    groundFriction: 0.065,
-    obstacles: [
-      // Ilha/pavilhão central elevado de concreto/gelo (y = 2.6m) com parapeitos vazados
-      { x: 0, y: 1.3, z: 0, w: 10, h: 2.6, d: 10, mat: 'concrete' },
-      ...makeHoledWall({ x: 0, yBase: 2.6, z: -4.7, length: 9.4, height: 1.9, thickness: 0.45, axis: 'x', holeWidth: 3.0, holeBottom: 1.0, holeTop: 1.9, mat: 'concrete' }),
-      ...makeHoledWall({ x: 0, yBase: 2.6, z: 4.7, length: 9.4, height: 1.9, thickness: 0.45, axis: 'x', holeWidth: 3.0, holeBottom: 1.0, holeTop: 1.9, mat: 'concrete' }),
-
-      // Barreiras de gelo/madeira nas pistas de patinação
-      ...makeHoledWall({ x: -16, yBase: 0, z: 0, length: 12, height: 2.5, thickness: 0.75, axis: 'z', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'concrete' }),
-      ...makeHoledWall({ x: 16, yBase: 0, z: 0, length: 12, height: 2.5, thickness: 0.75, axis: 'z', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'concrete' }),
-      ...makeHoledWall({ x: 0, yBase: 0, z: -17, length: 13, height: 2.5, thickness: 0.75, axis: 'x', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'wood' }),
-      ...makeHoledWall({ x: 0, yBase: 0, z: 17, length: 13, height: 2.5, thickness: 0.75, axis: 'x', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'wood' }),
-
-      // 4 Cabanas de madeira ao redor do lago congelado (entráveis)
-      ...makeShack({ x: -26, z: -24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-z'] }),
-      ...makeShack({ x: 26, z: -24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '+z'], windows: ['-z'] }),
-      ...makeShack({ x: -26, z: 24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '-z'], windows: ['+z'] }),
-      ...makeShack({ x: 26, z: 24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '-z'], windows: ['+z'] }),
-
-      // Blocos de cobertura deslizando ao redor da pista
-      { x: -10, y: 0.85, z: -10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
-      { x: 10, y: 0.85, z: -10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
-      { x: -10, y: 0.85, z: 10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
-      { x: 10, y: 0.85, z: 10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
-      { x: -27, y: 0.8, z: 0, w: 2.4, h: 1.6, d: 4.0, mat: 'wood' },
-      { x: 27, y: 0.8, z: 0, w: 2.4, h: 1.6, d: 4.0, mat: 'wood' },
-
-      // Passagem discreta
-      { x: 0, y: 1.6, z: -34.2, w: 5.4, h: 3.2, d: 0.55, mat: 'concrete', noCollision: true },
-      { x: -2.9, y: 1.6, z: -36.2, w: 0.55, h: 3.2, d: 4.0, mat: 'concrete' },
-      { x: 2.9, y: 1.6, z: -36.2, w: 0.55, h: 3.2, d: 4.0, mat: 'concrete' },
-    ],
-    ramps: [
-      { minX: -12.5, maxX: -5.0, minZ: -2.4, maxZ: 2.4, yLow: 0, yHigh: 2.6, dir: '+x', mat: 'wood' },
-      { minX: 5.0, maxX: 12.5, minZ: -2.4, maxZ: 2.4, yLow: 0, yHigh: 2.6, dir: '-x', mat: 'wood' },
-    ],
-    trees: [
-      { x: -34, z: -10, scale: 1.15 },
-      { x: 34, z: -10, scale: 1.15 },
-      { x: -34, z: 10, scale: 1.1 },
-      { x: 34, z: 10, scale: 1.1 },
-      { x: -14, z: -32, scale: 1.05 },
-      { x: 14, z: -32, scale: 1.05 },
-      { x: -14, z: 32, scale: 1.05 },
-      { x: 14, z: 32, scale: 1.05 },
-    ],
-    secretPortals: [
-      { ax: -26.0, ay: 0, az: -25.2, bx: 26.0, by: 0, bz: 25.2, radius: 0.95 },
-    ],
-    spawns: [
-      { x: 0, y: 0, z: 31, yaw: 0 },
-      { x: 0, y: 0, z: -29, yaw: Math.PI },
-      { x: -32, y: 0, z: 0, yaw: -Math.PI / 2 },
-      { x: 32, y: 0, z: 0, yaw: Math.PI / 2 },
-    ],
-  },
+  ice_rink: createIceRinkMap(),
 
   shooting_range: {
     id: 'shooting_range',
@@ -2420,7 +2358,6 @@ const elevatedRoutes = {
   desert_town: { x1: -11, x2: 11, z: 9, north: -10.5, south: 9, mat: 'brick', cover: 'brick' },
   cargo_dock: { x1: -12, x2: 12, z: -18.5, north: -2.0, south: 8, mat: 'rust', cover: 'crate' },
   snow_fort: { x1: -11, x2: 11, z: -21, north: 3, south: 9, mat: 'concrete', cover: 'rust' },
-  ice_rink: { x1: -15, x2: 15, z: 24, north: 8, south: -6, mat: 'wood', cover: 'concrete' },
 };
 
 for (const [mapId, route] of Object.entries(elevatedRoutes)) {
@@ -2453,6 +2390,12 @@ for (const [mapId, route] of Object.entries(elevatedRoutes)) {
     { minX: tower - 7.6, maxX: tower - 2, minZ: z - 1.1, maxZ: z + 1.1, yLow: level, yHigh: top, dir: '+x', mat },
   );
 }
+
+addDockStructures(MAPS.cargo_dock);
+addSnowStructures(MAPS.snow_fort);
+
+addForestPieces(MAPS.forest_camp);
+addTownPieces(MAPS.desert_town);
 
 for (const id of PLAYABLE_MAP_IDS) {
   ensureRampFrontClearance(MAPS[id], 1.8);

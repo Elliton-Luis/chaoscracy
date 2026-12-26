@@ -1,8 +1,10 @@
 // Peças dos dois mapas das pirâmides: muros de ruína, colunas, esfinge, acampamento e estátuas.
 
+import { makeBlock, makeTent } from './map_blocks.js';
+
 export const RUIN_WALL_THICKNESS = 0.8;
 
-export const makeBlock = (x, base, z, w, h, d, mat) => ({ x, y: base + h / 2, z, w, h, d, mat });
+export { makeBlock, makeTent };
 
 // Muro em trechos contíguos [comprimento, altura], a partir de (x, z) e no sentido +axis. Altura 0 é passagem.
 export function makeRuinWall([x, z, axis, segments], mat) {
@@ -42,16 +44,6 @@ export function makeSphinx({ x, z, mat = 'brick', headdress = 'rust' }) {
     makeBlock(x, 6.2, z, 2.8, 0.7, 3.8, headdress),
     makeBlock(x - 2.75, 0, z - 1.55, 3.5, 1.2, 1.1, mat),
     makeBlock(x - 2.75, 0, z + 1.55, 3.5, 1.2, 1.1, mat),
-  ];
-}
-
-// Tenda aberta nas duas pontas do eixo z.
-export function makeTent({ x, z, wall = 'wood', roof = 'rust' }) {
-  return [
-    makeBlock(x - 2.1, 0, z, 0.25, 2.3, 4, wall),
-    makeBlock(x + 2.1, 0, z, 0.25, 2.3, 4, wall),
-    makeBlock(x, 2.3, z, 4.8, 0.25, 4.4, roof),
-    makeBlock(x, 2.55, z, 2.4, 0.45, 4.4, roof),
   ];
 }
 

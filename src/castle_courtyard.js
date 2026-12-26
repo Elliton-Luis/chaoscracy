@@ -1,4 +1,5 @@
 // Pátio do castelo: muros internos com portas, biombos dos portões, poço, estábulo, forja e barracas.
+import { makeCanopyTent } from './map_blocks.js';
 import { makeBox, makeWallWithOpenings } from './castle_geometry.js';
 import { RAMPART } from './castle_parts.js';
 
@@ -18,13 +19,6 @@ const makeGateScreens = () => [
   makeBox(-3.2, 3.2, 0, 3.2, 20.2, 20.8, 'darkStone'),
   makeBox(-20.8, -20.2, 0, 3.2, -3.2, 3.2, 'darkStone'),
   makeBox(20.2, 20.8, 0, 3.2, -3.2, 3.2, 'darkStone'),
-];
-
-const makeTent = (x, z, mat) => [
-  ...[[-1.5, -1.1], [1.2, -1.1], [-1.5, 0.8], [1.2, 0.8]].map(([dx, dz]) =>
-    makeBox(x + dx, x + dx + 0.3, 0, 2.4, z + dz, z + dz + 0.3, 'wood')),
-  makeBox(x - 1.8, x + 1.8, 2.4, 2.8, z - 1.4, z + 1.4, mat),
-  makeBox(x - 0.9, x + 0.7, 0, 1.1, z - 0.4, z + 0.6, 'crate'),
 ];
 
 const makeWell = (x, z) => [
@@ -70,7 +64,7 @@ export function makeCourtyard() {
     ...makeWell(-11.7, -4.5), ...makeCrateStack(-11.3, 7),
     makeBox(-16.5, -9.9, 0, 3.2, -14.4, -13.8, 'brick'),
     makeBox(-20.6, -14, 0, 3.2, 13.6, 14.2, 'brick'),
-    ...makeTent(-18, 18, 'rust'), ...makeTent(-13.5, -18.6, 'wood'),
+    ...makeCanopyTent({ x: -18, z: 18 }), ...makeCanopyTent({ x: -13.5, z: -18.6, roof: 'wood' }),
     // Pátio leste: muros desencontrados, estábulo e forja.
     makeBox(9.9, 16.4, 0, 3.4, -6.6, -6, 'brick'),
     makeBox(14, 20.2, 0, 3.4, 5.6, 6.2, 'brick'),

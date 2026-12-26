@@ -4029,6 +4029,8 @@ export class Game {
       arenaHalfSize: this.mapData.size / 2,
       groundHoles: this.mapData.groundHoles,
       waterZones: this.mapData.waterZones,
+      // Regra de votação com atrito próprio vale também nas faixas.
+      gripZones: this._chaosEffects.friction ? null : this.mapData.gripZones,
       stickyWalls: this._chaosEffects.stickyWalls,
     };
 
@@ -4106,6 +4108,7 @@ export class Game {
           ? {
             ...surfaceOpts,
             friction: local.oddStatus.slip > this._gameTimeMs ? Math.min(slipFriction, surfaceOpts.friction) : surfaceOpts.friction,
+            gripZones: local.oddStatus.slip > this._gameTimeMs ? null : surfaceOpts.gripZones,
             gravityMult: local.oddStatus.float > this._gameTimeMs ? 0.18 : 1,
             levitating: local.oddStatus.levitate > this._gameTimeMs,
           }
@@ -4271,6 +4274,7 @@ export class Game {
             const opts = slip || floating || levitating ? {
               ...surfaceOpts,
               friction: slip ? Math.min(slipFriction, surfaceOpts.friction) : surfaceOpts.friction,
+              gripZones: slip ? null : surfaceOpts.gripZones,
               gravityMult: floating ? 0.18 : 1,
               levitating,
             } : surfaceOpts;

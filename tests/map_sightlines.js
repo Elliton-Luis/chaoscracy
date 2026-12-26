@@ -124,8 +124,9 @@ export function walkGrid(map) {
 
   // Com `goal`, expande primeiro as células mais próximas dele e para ao chegar ao chão desse ponto.
   // `allow` limita os lugares em que a busca entra e `stopWhen` para no primeiro que serve.
+  // `onStep` recebe cada passo possível (de, para), para quem precisa do caminho de volta.
   // A resposta diz se o chão de um ponto foi alcançado; `places` lista tudo o que foi alcançado.
-  return (start, goal, { allow, stopWhen } = {}) => {
+  return (start, goal, { allow, stopWhen, onStep } = {}) => {
     const places = [];
     let found = false;
     const ground = new Uint8Array(side * side);
@@ -163,6 +164,8 @@ export function walkGrid(map) {
         const reached = standAt(neighbor, y);
         if (reached === null) continue;
         if (allow && !allow({ x: center(Math.floor(neighbor / side)), y: reached, z: center(neighbor % side) })) continue;
+        onStep?.({ x: center(Math.floor(cell / side)), y, z: center(column) },
+          { x: center(Math.floor(neighbor / side)), y: reached, z: center(neighbor % side) });
         visit(neighbor, reached);
       }
     }

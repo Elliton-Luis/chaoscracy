@@ -1,5 +1,6 @@
 // Física e colisões leves (cilindro vs AABB + rampas inclinadas + step-up automático em escadas).
 // Sem dependência de Three.js.
+import { hasGrip } from './ice_grip.js';
 import { isInWater, WATER } from './water.js';
 
 export function isOverHole(holes, x, z) {
@@ -28,6 +29,7 @@ export function buildCollidersFromMap(mapData) {
       maxY: obs.y + obs.h / 2,
       minZ: obs.z - obs.d / 2,
       maxZ: obs.z + obs.d / 2,
+      mat: obs.mat,
     });
   }
 
@@ -130,7 +132,9 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const targetVx = wishX * maxSpeed + (input.pullX ?? 0);
   const targetVz = wishZ * maxSpeed + (input.pullZ ?? 0);
 
-  const friction = surfaceOpts?.friction ?? 1.0;
+  const gripped = state.grounded && surfaceOpts?.gripZones &&
+    hasGrip(state, surfaceOpts.gripZones, colliders, ramps, radius);
+  const friction = gripped ? 1 : surfaceOpts?.friction ?? 1.0;
   const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.AIR_ACCEL;
   const blend = Math.min(1, accel * dt);
   state.vx += (targetVx - state.vx) * blend;

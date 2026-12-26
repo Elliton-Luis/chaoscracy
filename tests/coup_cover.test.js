@@ -11,7 +11,8 @@ import { distanceToBox, rayDistance } from './map_sightlines.js';
 // Import dinâmico: sem o módulo, só o teste dele falha.
 const coverModule = await import('../src/coup_cover.js').catch((error) => ({ loadError: error }));
 
-const OWN_SITES = ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress'];
+const OWN_SITES = ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress',
+  'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink'];
 const SECTION_RADIUS = 3.5;
 
 const sitesOf = (map) => {
