@@ -63,7 +63,7 @@ Ficam 43 regras com efeito.
 
 ### Meteoro
 9. A cada 2,5 s, o host sorteia um vivo e um ponto a até 5 m dele. Um anel no chão avisa por 1,5 s, e o meteoro cai. O ponto fica na superfície mais alta: um telhado protege quem está embaixo.
-10. Raio de 4 m, com 70 de dano no centro e 20 na borda, em linha reta até o centro do corpo (`y + 0,9`). O dano exige linha de visão entre 0,3 m acima do impacto e esse centro. Rampa não protege. O ponto fica dentro da arena e fora dos buracos do piso.
+10. Raio de 4 m, com 70 de dano no centro e 20 na borda, em linha reta até o centro do corpo (`y + 0,9`). O dano exige linha de visão entre 0,3 m acima do impacto e esse centro. A rampa protege como uma laje (mudou na task 44). O ponto fica dentro da arena e fora dos buracos do piso.
 
 ### Sinuca
 11. Bala instantânea quica até 3 vezes. Arma com mais de um projétil por tiro quica 1 vez, para o custo não explodir. A arma que já quica mais mantém o número dela. Uma função única dá o limite da arma com a regra; o tiro, o traçado e o host a usam. O host corta `bouncePoints` nesse limite antes de desenhar e reenviar, e não anula o dano. O alcance total da arma não cresce. Balas Explosivas explodem só no ponto final. Lança-chamas, corpo a corpo e projéteis não mudam. A bala não fere quem atirou.

@@ -2,6 +2,7 @@
 // Sem dependência de Three.js.
 import { hasGrip } from './ice_grip.js';
 import { isInWater, WATER } from './water.js';
+import { doesSegmentCrossRamp, getRampCeilingOver, isBelowRampSlab, retreatFromRampCeiling } from './ramp_solid.js';
 
 export function isOverHole(holes, x, z) {
   return Boolean(holes?.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ));
@@ -46,6 +47,8 @@ export function buildCollidersFromMap(mapData) {
     });
   }
 
+  // Fora da enumeração: a lista continua só de blocos, e a linha de visão acha as rampas nela.
+  Object.defineProperty(colliders, 'ramps', { value: mapData.ramps ?? [] });
   return colliders;
 }
 
@@ -348,8 +351,10 @@ function resolveHorizontalCollisions(state, radius, height, colliders, stickyWal
     if (distSq >= radius * radius) continue;
 
     const rampY = getRampHeightAt(ramp, closestX, closestZ);
-    const rampBottom = ramp.yLow;
-    if (playerTop <= rampBottom + 0.01 || state.y >= rampY - 0.05) continue;
+    if (state.y >= rampY - 0.05) continue;
+    // Quem cabe embaixo da prancha anda livre no vão.
+    const ceiling = getRampCeilingOver(ramp, state.x, state.z, radius);
+    if (ceiling === null || playerTop <= ceiling + 0.01) continue;
 
     // Verifica se o jogador já estava acima da superfície da rampa no tick anterior (ex.: subindo ou pulando nela)
     const prevClosestX = clamp(prevX, ramp.minX, ramp.maxX);
@@ -360,6 +365,14 @@ function resolveHorizontalCollisions(state, radius, height, colliders, stickyWal
       prevX - radius < ramp.maxX &&
       prevZ + radius > ramp.minZ &&
       prevZ - radius < ramp.maxZ;
+
+    // Veio por baixo: volta por onde veio, sem subir na rampa nem sair pelo outro lado.
+    if (getRampCeilingOver(ramp, prevX, prevZ, radius - 1e-3) !== null &&
+        isBelowRampSlab(ramp, prevClosestX, state.y, prevClosestZ) &&
+        retreatFromRampCeiling(state, ramp, radius, height)) {
+      if (stickyWalls) touchingWall = true;
+      continue;
+    }
 
     if (wasOverRamp && state.y >= prevRampY - 0.45) {
       // Subindo/pulando sobre a rampa: desliza por cima da superfície sem atravessar!
@@ -443,12 +456,15 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramp
     const rampY = getRampHeightAt(ramp, state.x, state.z);
     const prevRampY = getRampHeightAt(ramp, clamp(prevX, ramp.minX, ramp.maxX), clamp(prevZ, ramp.minZ, ramp.maxZ));
 
-    // Batendo a cabeça embaixo de uma rampa elevada
-    if (state.vy > 0 && prevY + height <= ramp.yLow + 0.14 && state.y + height >= ramp.yLow) {
-      state.y = ramp.yLow - height;
+    // Batendo a cabeça no fundo inclinado, ou já no vão: a face de cima não puxa quem está embaixo.
+    const ceiling = getRampCeilingOver(ramp, state.x, state.z, radius);
+    const headWasUnder = ceiling !== null && prevY + height <= ceiling + 0.14;
+    if (state.vy > 0 && headWasUnder && state.y + height >= ceiling) {
+      state.y = Math.max(prevY, ceiling - height);
       state.vy = 0;
       continue;
     }
+    if (headWasUnder || isBelowRampSlab(ramp, clamp(prevX, ramp.minX, ramp.maxX), prevY, clamp(prevZ, ramp.minZ, ramp.maxZ))) continue;
 
     // Se estava acima (ou na superfície) da rampa e cruzou para baixo (mesmo pulando subindo a rampa!)
     const wasAbove = prevY >= Math.min(rampY, prevRampY) - 0.55;
@@ -489,7 +505,7 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
-// Verifica linha de visão direta entre dois pontos contra os AABBs do mapa (sem alocações).
+// Verifica linha de visão direta entre dois pontos contra os blocos e as rampas do mapa (sem alocações).
 export function hasLineOfSight(ax, ay, az, bx, by, bz, colliders) {
   const dx = bx - ax;
   const dy = by - ay;
@@ -539,6 +555,10 @@ export function hasLineOfSight(ax, ay, az, bx, by, bz, colliders) {
     if (tMax > 0.001 && tMin < 0.999) {
       return false;
     }
+  }
+  const ramps = colliders.ramps;
+  for (let i = 0; i < (ramps?.length ?? 0); i++) {
+    if (doesSegmentCrossRamp(ax, ay, az, bx, by, bz, ramps[i])) return false;
   }
   return true;
 }

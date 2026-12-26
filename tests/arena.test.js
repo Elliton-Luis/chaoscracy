@@ -149,21 +149,31 @@ test('os novos mapas permitem subir a base flutuante por todos os saltos', () =>
 });
 
 test('as rampas das torres dos novos mapas chegam aos três andares', () => {
+  const climbs = (ramp, colliders, ramps, arenaHalfSize) => {
+    const x = (ramp.minX + ramp.maxX) / 2;
+    const z = (ramp.minZ + ramp.maxZ) / 2;
+    const start = { '+x': { x: ramp.minX, z, yaw: -Math.PI / 2 }, '-x': { x: ramp.maxX, z, yaw: Math.PI / 2 },
+      '+z': { x, z: ramp.minZ, yaw: Math.PI }, '-z': { x, z: ramp.maxZ, yaw: 0 } }[ramp.dir];
+    const body = { ...start, y: ramp.yLow, vx: 0, vy: 0, vz: 0, grounded: true };
+    for (let i = 0; i < 300; i++) {
+      stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, ramps, { arenaHalfSize });
+      if (body.grounded && body.y >= ramp.yHigh - 0.2) return true;
+    }
+    return false;
+  };
   for (const id of ['sky_foundry', 'sky_citadel']) {
     const map = MAPS[id];
     const colliders = buildCollidersFromMap(map);
     for (const ramp of map.ramps) {
-      const north = ramp.dir === '-z';
-      const body = { x: (ramp.minX + ramp.maxX) / 2, y: ramp.yLow, z: north ? ramp.maxZ : ramp.minZ,
-        yaw: north ? 0 : Math.PI, vx: 0, vy: 0, vz: 0, grounded: true };
-      let reached = false;
-      for (let i = 0; i < 300 && !reached; i++) {
-        stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, map.ramps,
-          { arenaHalfSize: map.size / 2 });
-        reached = body.grounded && body.y >= ramp.yHigh - 0.2;
-      }
-      assert.ok(reached, `${id} · rampa até ${ramp.yHigh} m`);
+      assert.ok(climbs(ramp, colliders, map.ramps, map.size / 2), `${id} · rampa ${ramp.dir} até ${ramp.yHigh} m`);
     }
+  }
+  // Controle: a mesma subida passa numa rampa em x livre e reprova com um muro no meio.
+  const wall = { minX: 3.8, maxX: 4.2, minY: 0, maxY: 5, minZ: -2, maxZ: 2 };
+  for (const dir of ['+x', '-x']) {
+    const ramp = { minX: 0, maxX: 8, minZ: -2, maxZ: 2, yLow: 0, yHigh: 3, dir };
+    assert.ok(climbs(ramp, [], [ramp], 20), `rampa ${dir} livre`);
+    assert.ok(!climbs(ramp, [wall], [ramp], 20), `rampa ${dir} bloqueada`);
   }
 });
 
@@ -1085,12 +1095,20 @@ test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no 
 
 test('rampa bloqueia entrada pela lateral e não deixa atravessar ao subir pulando', () => {
   const ramp = { minX: -2, maxX: 2, minZ: 0, maxZ: 10, yLow: 0, yHigh: 4, dir: '+z' };
-  // 1. Tentar entrar pela lateral onde a rampa já tem 2.4m de altura -> deve bloquear em x <= -2 - RADIUS
-  const sideWalker = { x: -3.2, y: 0, z: 6, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
+  // 1. Em z=3 o fundo da prancha está a menos de 1 m e o corpo não cabe -> deve bloquear em x <= -2 - RADIUS
+  const sideWalker = { x: -3.2, y: 0, z: 3, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
   for (let i = 0; i < 90; i++) {
     stepPlayerPhysics(sideWalker, { moveX: 0, moveZ: 1 }, [], 1 / 60, PLAYER, [ramp]);
   }
   assert.ok(sideWalker.x <= ramp.minX - PLAYER.RADIUS + 0.02, `atravessou lateral da rampa: x=${sideWalker.x}`);
+
+  // Em z=6 o fundo está a 2,1 m: o jogador passa por baixo, sem subir
+  const passer = { x: -3.2, y: 0, z: 6, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
+  for (let i = 0; i < 90; i++) {
+    stepPlayerPhysics(passer, { moveX: 0, moveZ: 1 }, [], 1 / 60, PLAYER, [ramp]);
+    assert.ok(passer.y < 0.05, `subiu na rampa: y=${passer.y}`);
+  }
+  assert.ok(passer.x > ramp.maxX + PLAYER.RADIUS, `não passou por baixo: x=${passer.x}`);
 
   // 2. Subir a rampa pulando repetidamente -> nunca deve cair abaixo da superfície inclinada!
   const jumper = { x: 0, y: 0, z: -0.5, yaw: Math.PI, vx: 0, vy: 0, vz: 0, grounded: true };

@@ -900,12 +900,16 @@ test('comp. 6: no vermelho o Furacão não empurra', async (t) => {
   assert.ok(red < 0.01, `${red}`);
 });
 
-test('comp. 10: rampa entre o impacto e o corpo não protege', async (t) => {
+test('comp. 10: rampa entre o impacto e o corpo protege', async (t) => {
   const ramp = { minX: 0.8, maxX: 1.4, minZ: -3, maxZ: 3, yLow: 0, yHigh: 3, dir: '-x', mat: 'wood' };
-  const host = await meteorMatch(t, [], { ramps: [ramp] });
-  const { meteor, damage } = meteorOn(host, 2);
-  assert.ok(Math.abs(meteor.x) < 0.01, 'o ponto não caiu na rampa');
-  assert.ok(Math.abs(damage - 42.9) <= 1, `${damage}`);
+  for (const [name, ramps, expected] of [['com a rampa', [ramp], 0], ['sem a rampa', [], 42.9]]) {
+    await t.test(name, async (sub) => {
+      const host = await meteorMatch(sub, [], { ramps });
+      const { meteor, damage } = meteorOn(host, 2);
+      assert.ok(Math.abs(meteor.x) < 0.01, 'o ponto mudou de lugar');
+      assert.ok(Math.abs(damage - expected) <= (expected ? 1 : 0), `${damage}`);
+    });
+  }
 });
 
 test('comp. 12: depois de um teletransporte o Ônibus dá 2 s de folga', async (t) => {

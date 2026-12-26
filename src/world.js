@@ -9,6 +9,8 @@ import { ZoneMarker } from './zone_marker.js';
 import { TeamMarkers } from './team_markers.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt, isOverHole } from './physics.js';
+import { createRampGeometry, createRampTrimGeometry } from './ramp_geometry.js';
+import { findRampCeiling, isStuckUnderRamp } from './ramp_solid.js';
 import { clearBodyGroundFinder, setBodyGroundFinder } from './body_ground.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { shouldDetonateNear } from './proximity_fuse.js';
@@ -370,16 +372,7 @@ export class World {
       }
     }
 
-    // Rampas inclinadas (cunhas prismáticas reais com colisão de tiros e marcas de bala)
-    for (const ramp of this.ramps) {
-      const mat = this.materials[ramp.mat] || this.materials.concrete;
-      const geo = this._bakeVertexLighting(this._createRampGeometry(ramp), 0, (ramp.yHigh - ramp.yLow) || 2);
-      const mesh = new THREE.Mesh(geo, mat);
-      this._freezeStatic(mesh);
-      this.group.add(mesh);
-      staticSources.push(mesh);
-      this.solidMeshes.push(mesh);
-    }
+    this._addRamps(staticSources);
 
     // Árvores low-poly (pinheiros PS1) com tronco sólido para cobertura
     if (this.mapData.trees && this.mapData.trees.length > 0) {
@@ -465,72 +458,20 @@ export class World {
     }
   }
 
-  _createRampGeometry(r) {
-    const { minX, maxX, minZ, maxZ, yLow, yHigh, dir } = r;
-    // Alturas nos 4 cantos (NW, NE, SW, SE)
-    const hNW = (dir === '-z' || dir === '-x') ? yHigh : yLow;
-    const hNE = (dir === '-z' || dir === '+x') ? yHigh : yLow;
-    const hSW = (dir === '+z' || dir === '-x') ? yHigh : yLow;
-    const hSE = (dir === '+z' || dir === '+x') ? yHigh : yLow;
-
-    const positions = [];
-    const uvs = [];
-    const tile = 2.6;
-    const dist3 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const addQuad = (a, b, c, d) => {
-      const uLen = Math.max(dist3(a, b), dist3(d, c)) / tile;
-      const vLen = Math.max(dist3(a, d), dist3(b, c)) / tile;
-      positions.push(
-        a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2],
-        a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2],
-      );
-      uvs.push(
-        0, 0, uLen, 0, uLen, vLen,
-        0, 0, uLen, vLen, 0, vLen,
-      );
-    };
-    const addTri = (a, b, c) => {
-      const uLen = dist3(a, b) / tile;
-      const vLen = dist3(b, c) / tile;
-      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      uvs.push(0, 0, uLen, 0, uLen, vLen);
-    };
-    const addSide = (botA, topA, topB, botB) => {
-      const hA = topA[1] - botA[1];
-      const hB = topB[1] - botB[1];
-      if (hA <= 0.001 && hB <= 0.001) return;
-      if (hA <= 0.001) {
-        addTri(botA, topB, botB);
-      } else if (hB <= 0.001) {
-        addTri(botA, topA, botB);
-      } else {
-        addQuad(botA, topA, topB, botB);
+  _addRamps(staticSources) {
+    const surroundings = { colliders: this.colliders, ramps: this.ramps, groundHoles: this.mapData.groundHoles };
+    for (const ramp of this.ramps) {
+      const material = this.materials[ramp.mat] || this.materials.concrete;
+      const slab = this._bakeVertexLighting(createRampGeometry(ramp), 0, (ramp.yHigh - ramp.yLow) || 2);
+      const trim = createRampTrimGeometry(ramp, surroundings);
+      for (const geo of trim ? [slab, trim] : [slab]) {
+        const mesh = new THREE.Mesh(geo, material);
+        this._freezeStatic(mesh);
+        this.group.add(mesh);
+        staticSources.push(mesh);
+        this.solidMeshes.push(mesh);
       }
-    };
-
-    const nwTop = [minX, hNW, minZ];
-    const neTop = [maxX, hNE, minZ];
-    const swTop = [minX, hSW, maxZ];
-    const seTop = [maxX, hSE, maxZ];
-
-    const nwBot = [minX, yLow, minZ];
-    const neBot = [maxX, yLow, minZ];
-    const swBot = [minX, yLow, maxZ];
-    const seBot = [maxX, yLow, maxZ];
-
-    // Superfície inclinada superior (winding CCW visto de cima)
-    addQuad(nwTop, swTop, seTop, neTop);
-    // Lados verticais fechados (sem triângulos degenerados na ponta baixa)
-    addSide(nwBot, nwTop, neTop, neBot); // Norte (-Z)
-    addSide(seBot, seTop, swTop, swBot); // Sul (+Z)
-    addSide(swBot, swTop, nwTop, nwBot); // Oeste (-X)
-    addSide(neBot, neTop, seTop, seBot); // Leste (+X)
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.computeVertexNormals();
-    return geo;
+    }
   }
 
   setFlagPose(state, carrier, localId, now) {
@@ -1713,7 +1654,7 @@ export class World {
       const y = floor.point.y + 0.06;
       const blocked = this.colliders.some((b) => y < b.maxY && y + PLAYER.HEIGHT > b.minY &&
         x + margin > b.minX && x - margin < b.maxX && z + margin > b.minZ && z - margin < b.maxZ);
-      if (blocked) continue;
+      if (blocked || this.ramps.some((ramp) => isStuckUnderRamp(ramp, x, y, z, PLAYER.RADIUS, PLAYER.HEIGHT))) continue;
       if ([...players.values()].some((p) => p.alive && p.id !== shooterId &&
         Math.abs(p.y - y) < PLAYER.HEIGHT && Math.hypot(p.x - x, p.z - z) < PLAYER.DIAMETER)) continue;
       return { x, y, z };
@@ -1798,6 +1739,7 @@ export class World {
       g.vy -= 18 * dt;
 
       const prevY = g.y;
+      const from = { x: g.x, y: g.y, z: g.z };
       const nextX = g.x + g.vx * dt;
       let nextY = g.y + g.vy * dt;
       const nextZ = g.z + g.vz * dt;
@@ -1838,6 +1780,15 @@ export class World {
 
       // Rampas
       for (const ramp of this.ramps) {
+        const ceiling = findRampCeiling(ramp, from, { x: g.x, y: nextY, z: g.z }, r);
+        if (ceiling !== null) {
+          // Subindo, bate no teto; de lado, volta para não entrar na prancha.
+          if (g.vy > 0) g.vy = -g.vy * 0.45;
+          else Object.assign(g, { x: from.x, z: from.z, vx: -g.vx * 0.52, vz: -g.vz * 0.52 });
+          nextY = Math.min(nextY, g.vy < 0 ? ceiling : from.y);
+          bounced = true;
+          continue;
+        }
         if (g.x + r < ramp.minX || g.x - r > ramp.maxX || g.z + r < ramp.minZ || g.z - r > ramp.maxZ) {
           continue;
         }

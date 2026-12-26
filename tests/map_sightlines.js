@@ -173,3 +173,170 @@ export function walkGrid(map) {
     return Object.assign(reaches, { places, found });
   };
 }
+
+// ---- Peças e rede de caminhada (task 41) ----
+
+export const toBox = (o) => ({ minX: o.x - o.w / 2, maxX: o.x + o.w / 2, minY: o.y - o.h / 2, maxY: o.y + o.h / 2,
+  minZ: o.z - o.d / 2, maxZ: o.z + o.d / 2, w: o.w, h: o.h, d: o.d, mat: o.mat,
+  key: [o.x, o.y, o.z, o.w, o.h, o.d].map((v) => Math.round(v * 100) / 100).join(',') });
+export const overlap = (a, b, axis) =>
+  Math.min(a[`max${axis}`], b[`max${axis}`]) - Math.max(a[`min${axis}`], b[`min${axis}`]);
+export const boundsOf = (list) => Object.fromEntries(['X', 'Y', 'Z'].flatMap((a) => [
+  [`min${a}`, Math.min(...list.map((b) => b[`min${a}`]))], [`max${a}`, Math.max(...list.map((b) => b[`max${a}`]))]]));
+
+// Blocos que se tocam (com folga `gap`) formam um grupo; `axes` diz o que conta.
+export function groupTouching(list, gap = 0.1, axes = ['X', 'Y', 'Z']) {
+  let groups = [];
+  for (const item of list) {
+    const touching = groups.filter((group) => group.some((other) => axes.every((a) => overlap(item, other, a) >= -gap)));
+    groups = [...groups.filter((group) => !touching.includes(group)), [item, ...touching.flat()]];
+  }
+  return groups;
+}
+
+// Janela de tiro: um vão de 0,3 a 1,6 m entre um bloco de baixo e uma viga, numa parede fina.
+export function listWindows(boxes) {
+  const windows = [];
+  for (const sill of boxes) {
+    for (const lintel of boxes) {
+      const gap = lintel.minY - sill.maxY;
+      if (gap < 0.3 || gap > 1.6) continue;
+      const [w, d] = [overlap(sill, lintel, 'X'), overlap(sill, lintel, 'Z')];
+      if (Math.min(w, d) <= 0.05 || Math.min(w, d) > 1.2 || Math.max(w, d) < 0.5) continue;
+      const x = (Math.max(sill.minX, lintel.minX) + Math.min(sill.maxX, lintel.maxX)) / 2;
+      const z = (Math.max(sill.minZ, lintel.minZ) + Math.min(sill.maxZ, lintel.maxZ)) / 2;
+      const y = sill.maxY + gap / 2;
+      if (boxes.some((b) => isInRect(b, x, z) && y > b.minY && y < b.maxY)) continue;
+      windows.push({ x, y, z, sill, lintel });
+    }
+  }
+  return windows;
+}
+
+// Andar alto: o maior piso entre 8 e 13 m, ligado entre si a pé sem sair dessa faixa.
+export const HIGH_FROM = 7.95;
+export const HIGH_TO = 13.05;
+const isHigh = (p) => p.y >= HIGH_FROM && p.y <= HIGH_TO;
+
+// Uma busca a pé do primeiro nascimento, com os passos guardados para medir distâncias.
+export function walkNetwork(map) {
+  const half = map.size / 2;
+  const side = Math.floor(map.size / CELL) + 1;
+  const index = (v) => Math.round((v + half) / CELL);
+  const idOf = (x, y, z) => (index(x) * side + index(z)) * 2048 + Math.round(y * 5) + 512;
+  const nodes = new Map();
+  const out = new Map();
+  const add = (p) => {
+    const id = idOf(p.x, p.y, p.z);
+    if (!nodes.has(id)) { nodes.set(id, p); out.set(id, []); }
+    return id;
+  };
+  const spawn = add(map.spawns[0]);
+  walkGrid(map)(map.spawns[0], null, { onStep: (from, to) => out.get(add(from)).push(add(to)) });
+
+  const parent = new Map();
+  const root = (id) => {
+    while (parent.has(id)) {
+      const up = parent.get(id);
+      if (parent.has(up)) parent.set(id, parent.get(up));
+      id = parent.get(id);
+    }
+    return id;
+  };
+  for (const [id, next] of out) {
+    if (!isHigh(nodes.get(id))) continue;
+    for (const other of next) {
+      if (isHigh(nodes.get(other)) && Math.abs(nodes.get(other).y - nodes.get(id).y) <= 0.45 && root(id) !== root(other)) {
+        parent.set(root(id), root(other));
+      }
+    }
+  }
+  const groups = new Map();
+  for (const [id, p] of nodes) {
+    if (!isHigh(p)) continue;
+    const key = root(id);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(id);
+  }
+  const high = new Set([...groups.values()].sort((a, b) => b.length - a.length)[0] ?? []);
+
+  // Passos entre lugares, com a diagonal quando os dois caminhos retos existem.
+  let forward = null;
+  let backward = null;
+  const link = () => {
+    forward = new Map();
+    for (const [id, straight] of out) {
+      const cell = Math.floor(id / 2048);
+      const steps = [];
+      const alongX = [];
+      const alongZ = [];
+      for (const other of straight) {
+        steps.push(other, 10);
+        (Math.abs(Math.floor(other / 2048) - cell) === side ? alongX : alongZ).push(other);
+      }
+      for (const b of alongX) {
+        for (const c of alongZ) {
+          const wanted = Math.floor(b / 2048) + Math.floor(c / 2048) - cell;
+          const corner = out.get(b).find((d) => Math.floor(d / 2048) === wanted && out.get(c).includes(d));
+          if (corner !== undefined) steps.push(corner, 14);
+        }
+      }
+      forward.set(id, steps);
+    }
+    backward = new Map([...out.keys()].map((id) => [id, []]));
+    for (const [from, steps] of forward) {
+      for (let i = 0; i < steps.length; i += 2) backward.get(steps[i]).push(from, steps[i + 1]);
+    }
+  };
+  // Distância a pé, em metros, de cada lugar até o mais próximo de `goals`.
+  const distancesTo = (goals) => {
+    if (!forward) link();
+    const found = new Map(goals.map((id) => [id, 0]));
+    const buckets = [[...goals]];
+    for (let cost = 0; cost < buckets.length; cost++) {
+      for (const id of buckets[cost] ?? []) {
+        if (found.get(id) !== cost) continue;
+        const steps = backward.get(id);
+        for (let i = 0; i < steps.length; i += 2) {
+          const total = cost + steps[i + 1];
+          const known = found.get(steps[i]);
+          if (known !== undefined && known <= total) continue;
+          found.set(steps[i], total);
+          (buckets[total] ??= []).push(steps[i]);
+        }
+      }
+      buckets[cost] = undefined;
+    }
+    for (const [id, cost] of found) found.set(id, (cost / 10) * CELL);
+    return found;
+  };
+  return { nodes, out, spawn, high, idOf, distancesTo };
+}
+
+// Desenho da miniatura de um mapa: cada chamada feita no canvas, sem as cores.
+export function recordPreviewShapes(createPreview, mapId) {
+  const log = [];
+  const gradient = { addColorStop: () => {} };
+  const context = new Proxy({}, {
+    get: (_, key) => (...args) => { log.push([key, ...args]); return gradient; },
+    set: () => true,
+  });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => context, toDataURL: () => 'data:' }) };
+  createPreview(mapId);
+  globalThis.document = previous;
+  return JSON.stringify(log);
+}
+
+// Roda o Caçador de `start` até um alvo parado; devolve se chegou e o tempo de cada passo em ms.
+export function chaseWithHunter(hunter, map, colliders, target, seconds = 60) {
+  const players = new Map([['target', { ...target, alive: true }]]);
+  const times = [];
+  for (let step = 0; step < seconds * 60; step++) {
+    const from = performance.now();
+    const caught = hunter.step(1 / 60, players, map.size / 2, colliders, map.ramps, map);
+    times.push(performance.now() - from);
+    if (caught) return { reached: true, times };
+  }
+  return { reached: false, times };
+}
