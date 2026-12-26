@@ -809,9 +809,9 @@ test('T-30 comp. 1 e 2: o logo escuro é o claro com o preto e o vermelho trocad
   const light = readProjectFile('public/logo.svg');
   const dark = readProjectFile('public/logo-dark.svg');
   assert.deepEqual(logoColors('public/logo.svg'), ['#e3e0d4', '#b3201a', '#1d1d19']);
-  assert.deepEqual(logoColors('public/logo-dark.svg'), ['#e3e0d4', '#d8342a', '#0b0c0a']);
+  assert.deepEqual(logoColors('public/logo-dark.svg'), ['#e3e0d4', '#d8342a', '#1f3a1e']);
   assert.equal(dark.replaceAll('\r', ''),
-    light.replaceAll('#1d1d19', '#0b0c0a').replaceAll('#b3201a', '#d8342a').replaceAll('\r', ''));
+    light.replaceAll('#1d1d19', '#1f3a1e').replaceAll('#b3201a', '#d8342a').replaceAll('\r', ''));
 });
 
 test('T-30 comp. 3: no logo escuro, a letra e a sombra têm contraste de 3 para 1 nas duas palavras', async (t) => {
