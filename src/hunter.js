@@ -168,7 +168,7 @@ export class ImmortalHunter {
 
   // terrain é o mapa: dele saem groundHoles e waterZones.
   step(dt, players, half, colliders, ramps = EMPTY_RAMPS, terrain = NO_TERRAIN) {
-    const { groundHoles, waterZones } = terrain;
+    const { groundHoles, waterZones, hunterNodes } = terrain;
     const lowest = ramps.reduce((deepest, ramp) => Math.min(deepest, ramp.yLow - 1), VOID_DEPTH);
     let target;
     let best = Infinity;
@@ -191,7 +191,7 @@ export class ImmortalHunter {
       this.pitch = -Math.atan2(target.y + 1.4 - (this.y + 2.95), Math.max(1, distance));
       if (this.wakeTime === 0) {
         const goal = { x: target.x, y: groundHoles?.length ? target.y : Math.max(0, target.y), z: target.z };
-        this.updateRoute(dt, target, goal, { colliders, ramps, half, holes: groundHoles });
+        this.updateRoute(dt, target, goal, { colliders, ramps, half, holes: groundHoles, extraNodes: hunterNodes });
         while (this.route.length && Math.hypot(this.x - this.route[0].x, this.y - this.route[0].y, this.z - this.route[0].z) < 0.36) {
           this.route.shift();
         }
@@ -228,9 +228,9 @@ export class ImmortalHunter {
   }
 
   // A busca da rota avança um pouco por passo; até ela acabar, vale a rota atual.
-  updateRoute(dt, target, goal, { colliders, ramps, half, holes }) {
+  updateRoute(dt, target, goal, { colliders, ramps, half, holes, extraNodes }) {
     if (this.navigation?.colliders !== colliders) {
-      this.navigation = new HunterNavigation(colliders, ramps, half, holes);
+      this.navigation = new HunterNavigation(colliders, ramps, half, holes, extraNodes);
       this.search = null;
     }
     if (this.search && !this.routeTarget.alive) this.search = null;

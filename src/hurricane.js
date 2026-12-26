@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 export function applyHurricaneWind(vortex, body, dt, player = false) {
+  // Só existe em mapa de dois andares: quem está sob a laje não sente o vento.
+  if (body.y < vortex.shelterY) return;
   const dx = vortex.x - body.x;
   const dz = vortex.z - body.z;
   const dist = Math.hypot(dx, dz);

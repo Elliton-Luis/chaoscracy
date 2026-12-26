@@ -12,7 +12,7 @@ import { distanceToBox, rayDistance } from './map_sightlines.js';
 const coverModule = await import('../src/coup_cover.js').catch((error) => ({ loadError: error }));
 
 const OWN_SITES = ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress',
-  'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', 'sky_foundry', 'sky_citadel'];
+  'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', 'sky_foundry', 'sky_citadel', 'maze_city'];
 const SECTION_RADIUS = 3.5;
 
 const sitesOf = (map) => {
@@ -35,8 +35,8 @@ const eachSection = async (t, check) => {
   }
 };
 
-// Mapas com Seção fora do chão: alturas das duas Seções.
-const SITE_HEIGHTS = {};
+// Só o mapa de dois andares (task 45) tem uma Seção a 7 m e a outra no chão.
+const SITE_HEIGHTS = { maze_city: [0, 7] };
 
 test('comp. 1: todo mapa tem duas Seções no chão, a 30 m ou mais', async (t) => {
   for (const id of PLAYABLE_MAP_IDS) {

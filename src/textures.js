@@ -1383,6 +1383,28 @@ function drawCitadelPreview(ctx, w, h) {
   fill('#9a96a4', [2, 18, 34, 50, 106, 122, 138, 154].map((x) => [x, 36, 5, 4]));
 }
 
+// Cidade ao entardecer sobre o corte do labirinto.
+function drawMazeCityPreview(ctx, w) {
+  const fill = (color, rects) => {
+    ctx.fillStyle = color;
+    for (const rect of rects) ctx.fillRect(...rect);
+  };
+  fill('#5a5f9e', [[0, 0, w, 18]]);
+  fill('#e89a68', [[0, 18, w, 22]]);
+  fill('#e8cfa0', [[12, 24, 20, 16], [52, 28, 18, 12], [112, 22, 22, 18], [140, 28, 14, 12]]);
+  fill('#c8503a', [[10, 20, 24, 5], [50, 24, 22, 5], [110, 18, 26, 5], [138, 24, 18, 5]]);
+  fill('#e8d8b0', [[84, 8, 12, 32]]);
+  fill('#3c8c88', [[82, 5, 16, 4], [87, 0, 6, 5]]);
+  fill('#ffd27a', [[87, 12, 6, 6], [18, 30, 5, 6], [118, 29, 5, 6]]);
+  fill('#b89c7c', [[0, 40, 62, 5], [78, 40, 82, 5]]);
+  fill('#161c30', [[62, 40, 16, 5], [0, 45, w, 35]]);
+  fill('#4a5474', [[0, 45, 8, 35], [28, 45, 10, 26], [52, 54, 10, 26], [80, 45, 10, 24], [106, 56, 10, 24], [134, 45, 10, 26]]);
+  fill('#7c5a44', [[64, 72, 8, 8], [72, 62, 8, 18]]);
+  fill('#ff9a30', [[31, 56, 4, 6], [9, 62, 4, 6]]);
+  fill('#40d8ff', [[91, 58, 4, 6], [145, 58, 4, 6]]);
+  fill('#70ff70', [[56, 62, 3, 9], [112, 66, 3, 9]]);
+}
+
 // ---- Miniaturas procedurais de Mapas (160x80) para os Menus ----
 const _mapPreviewCache = new Map();
 
@@ -1619,6 +1641,8 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(79, 12, 2, 16);
     ctx.fillStyle = '#4d7c0f';
     ctx.fillRect(68, 28, 24, 12);
+  } else if (mapId === 'maze_city') {
+    drawMazeCityPreview(ctx, w);
   } else if (mapId === 'sky_citadel') {
     drawCitadelPreview(ctx, w, h);
   } else if (mapId === 'sky_foundry') {

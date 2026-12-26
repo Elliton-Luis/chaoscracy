@@ -66,7 +66,8 @@ test('Rei da Torre tem uma rota de subida acessível em cada arena', () => {
   for (const id of PLAYABLE_MAP_IDS) {
     const map = addFlagTower(MAPS[id]);
     const { x, y, z } = map.flagTower;
-    const body = { x, y: 0, z: z - 10.45, yaw: Math.PI, grounded: true, vx: 0, vy: 0, vz: 0 };
+    // A torre tem 4,7 m: o pé dela é o piso em que ela está (chão ou cidade).
+    const body = { x, y: y - 4.7, z: z - 10.45, yaw: Math.PI, grounded: true, vx: 0, vy: 0, vz: 0 };
     const colliders = buildCollidersFromMap(map);
     for (let i = 0; i < 180 && body.z < z - 0.5; i++) {
       stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, map.ramps);
@@ -643,7 +644,8 @@ test('getRandomSpawnPoint sorteia locais seguros livres de obstáculos em todas 
     const samples = new Set();
     for (let i = 0; i < 12; i++) {
       const pt = world.getRandomSpawnPoint();
-      assert.equal(pt.y, 0, id);
+      // Só o mapa de dois andares nasce também na cidade, a 7 m.
+      assert.ok((id === 'maze_city' ? [0, 7] : [0]).includes(pt.y), `${id}: nascimento a ${pt.y} m`);
       assert.ok(Math.abs(pt.x) < map.size / 2 && Math.abs(pt.z) < map.size / 2, id);
       samples.add(`${pt.x},${pt.z}`);
     }

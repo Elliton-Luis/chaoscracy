@@ -48,8 +48,8 @@ function renderCost(root) {
   return { drawCalls, triangles };
 }
 
-test('comp. 1: getMapVisual devolve todos os campos da interface nos 11 mapas, com sol acima do horizonte', async (t) => {
-  assert.equal(PLAYABLE_MAP_IDS.length, 11);
+test('comp. 1: getMapVisual devolve todos os campos da interface nos 12 mapas, com sol acima do horizonte', async (t) => {
+  assert.equal(PLAYABLE_MAP_IDS.length, 12);
   for (const id of PLAYABLE_MAP_IDS) {
     await t.test(id, () => {
       const v = getMapVisual(id);
@@ -72,9 +72,9 @@ test('comp. 2: mapa sem perfil próprio e id desconhecido recebem o perfil da ar
   assert.deepEqual(getMapVisual(undefined), getMapVisual('arena_01'));
 });
 
-test('comp. 3: os 11 mapas têm pares distintos de céu e destaque', () => {
+test('comp. 3: os 12 mapas têm pares distintos de céu e destaque', () => {
   const pairs = PLAYABLE_MAP_IDS.map((id) => `${getMapVisual(id).sky.top}/${getMapVisual(id).accent}`);
-  assert.equal(new Set(pairs).size, 11);
+  assert.equal(new Set(pairs).size, 12);
 });
 
 test('comp. 4: luzes do mapa e material rust usam o perfil', async (t) => {

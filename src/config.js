@@ -6,6 +6,7 @@ import { addCoupCover } from './coup_cover.js';
 import { addForestPieces } from './forest_map.js';
 import { addTownPieces } from './town_map.js';
 import { createIceRinkMap } from './ice_map.js';
+import { createMazeCityMap } from './maze_map.js';
 import { HAIRSTYLES } from './hairstyles.js';
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { createPracticeRange } from './practice_range.js';
@@ -2293,8 +2294,8 @@ export const MAPS = {
   shooting_range: createPracticeRange(),
 };
 
-export const PLAYABLE_MAP_IDS = ['arena_01', 'pyramid_ruins', 'pyramid_oasis', 'canyon_fortress', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', ...Object.keys(SKY_MAPS)];
-Object.assign(MAPS, SKY_MAPS, EXTRA_MAPS);
+export const PLAYABLE_MAP_IDS = ['arena_01', 'pyramid_ruins', 'pyramid_oasis', 'canyon_fortress', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', ...Object.keys(SKY_MAPS), 'maze_city'];
+Object.assign(MAPS, SKY_MAPS, EXTRA_MAPS, { maze_city: createMazeCityMap() });
 
 // Expande as arenas existentes e oferece cobertura nas novas bordas.
 for (const id of PLAYABLE_MAP_IDS.filter((id) => !SKY_MAPS[id] && !MAPS[id]?.noAutoExpand)) {

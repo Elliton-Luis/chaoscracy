@@ -48,7 +48,7 @@ function createSideBlock(site, side, from, to, mat) {
   const middle = (start + end) / 2;
   return {
     x: site.x + normalX * HALF_SIDE - normalZ * middle,
-    y: HEIGHT / 2,
+    y: site.y + HEIGHT / 2,
     z: site.z + normalZ * HALF_SIDE + normalX * middle,
     w: facesX ? THICKNESS : end - start,
     h: HEIGHT,

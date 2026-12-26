@@ -9,8 +9,9 @@ const JUMP_LIMIT = 1.18;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export class HunterNavigation {
-  constructor(colliders, ramps, half, holes = []) {
+  constructor(colliders, ramps, half, holes = [], extraNodes = []) {
     this.holes = holes;
+    this.extraNodes = extraNodes;
     this.colliders = colliders;
     this.ramps = ramps;
     this.half = half;
@@ -78,13 +79,16 @@ export class HunterNavigation {
   // Alvo encostado num bloco: mira no ponto livre ao lado dele.
   findReachableGoal(goal) {
     if (this.clear(goal, goal)) return goal;
-    const alternatives = [];
+    // Num canto côncavo o ponto livre pede afastar nos dois eixos ao mesmo tempo.
+    const xs = [goal.x];
+    const zs = [goal.z];
     for (const box of this.expanded) {
       if (goal.y < box.minY || goal.y > box.maxY || goal.x < box.minX || goal.x > box.maxX ||
           goal.z < box.minZ || goal.z > box.maxZ) continue;
-      alternatives.push({ ...goal, x: box.minX - 0.07 }, { ...goal, x: box.maxX + 0.07 },
-        { ...goal, z: box.minZ - 0.07 }, { ...goal, z: box.maxZ + 0.07 });
+      xs.push(box.minX - 0.07, box.maxX + 0.07);
+      zs.push(box.minZ - 0.07, box.maxZ + 0.07);
     }
+    const alternatives = xs.flatMap((x) => zs.map((z) => ({ ...goal, x, z })));
     return alternatives.filter((p) => Math.abs(p.x) < this.half && Math.abs(p.z) < this.half &&
       distance(p, goal) < 0.95 && this.clear(p, p)).sort((a, b) => distance(a, goal) - distance(b, goal))[0] ?? goal;
   }

@@ -4,6 +4,7 @@
 // - Zero alocações de memória durante o loop de jogo.
 
 import * as THREE from 'three';
+import { SHELTER_DEPTH, findUpperEye, pickTwoFloorSpawn } from './upper_floor.js';
 import { LeaderMarker } from './leader_marker.js';
 import { ZoneMarker } from './zone_marker.js';
 import { TeamMarkers } from './team_markers.js';
@@ -283,7 +284,7 @@ export class World {
     // O piso (PlaneGeometry) não usa vertexColors; evita chão preto quando floorMat é 'rust'/'brick'!
     const floorMat = rawFloorMat.vertexColors
       ? new THREE.MeshLambertMaterial({
-          color: rawFloorMat.color.getHex(),
+          color: this.mapData.floorTint ?? rawFloorMat.color.getHex(),
           map: rawFloorMat.map,
           flatShading: true,
           vertexColors: false,
@@ -338,7 +339,7 @@ export class World {
     for (const obs of obstacles) {
       const mat = this._obstacleMaterial(obs);
       const box = this._tileBoxUVs(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.w, obs.h, obs.d);
-      const geo = this._bakeVertexLighting(box, obs.y, obs.h);
+      const geo = this._colorVertices(this._bakeVertexLighting(box, obs.y, obs.h), obs);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(obs.x, obs.y, obs.z);
       this._freezeStatic(mesh);
@@ -432,9 +433,26 @@ export class World {
     this.water?.update(camera);
   }
 
-  _obstacleMaterial({ mat, paint }) {
+  // `glow` é aceso (sem luz); `tint` usa um material por textura e guarda a cor nos vértices.
+  _obstacleMaterial({ mat, paint, tint, glow }) {
+    if (glow !== undefined) return this.materials.glow ??= new THREE.MeshBasicMaterial({ vertexColors: true });
+    if (tint !== undefined) {
+      return this.materials[`tint_${mat}`] ??= new THREE.MeshLambertMaterial({
+        map: this.materials[mat].map, flatShading: true, vertexColors: true });
+    }
     if (paint === undefined) return this.materials[mat] || this.materials.crate;
     return this.materials[`paint_${paint}`] ??= new THREE.MeshLambertMaterial({ color: paint, flatShading: true, vertexColors: true });
+  }
+
+  _colorVertices(geo, { tint, glow }) {
+    if (tint === undefined && glow === undefined) return geo;
+    const color = new THREE.Color(glow ?? tint);
+    const colors = geo.attributes.color;
+    for (let i = 0; i < colors.count; i++) {
+      const shade = glow === undefined ? colors.getX(i) : 1;
+      colors.setXYZ(i, color.r * shade, color.g * shade, color.b * shade);
+    }
+    return geo;
   }
 
   _addPracticeCourseMarkers() {
@@ -799,6 +817,7 @@ export class World {
     const colliders = this.colliders || [];
     const ramps = this.ramps || [];
     const others = [...avoidPlayers].filter((p) => p && p.alive && p.id !== selfId);
+    if (this.mapData.upperFloor) return pickTwoFloorSpawn(this, others, span, radius, random);
 
     const isSafe = (x, z) => {
       if (holes.some((h) => x + radius > h.minX && x - radius < h.maxX && z + radius > h.minZ && z - radius < h.maxZ)) {
@@ -1243,11 +1262,13 @@ export class World {
     const radius = Math.min(24, Math.max(10, this.mapData.size * 0.36)) * 0.9;
     const offset = Math.min(5, this.mapData.size * 0.14);
     const candidates = [[0, 0], [offset, 0], [0, offset], [-offset, 0], [0, -offset]];
-    const [x, z] = candidates.find(([x, z]) => !this.colliders.some((box) =>
+    const level = this.mapData.upperFloor;
+    const [x, z] = level ? findUpperEye(this.colliders, level, candidates) : candidates.find(([x, z]) => !this.colliders.some((box) =>
       box.maxY > 0.25 && box.minY < 3 && x + 0.8 > box.minX && x - 0.8 < box.maxX &&
       z + 0.8 > box.minZ && z - 0.8 < box.maxZ)) ?? candidates[0];
     const travel = Math.min(this.mapData.size * 0.32, this.mapData.size / 2 - Math.max(Math.abs(x), Math.abs(z)) - 2);
-    this.hurricane = new Hurricane(this.scene, x, this.getGroundBelow({ x, y: 1, z }).y, z, radius, travel);
+    this.hurricane = new Hurricane(this.scene, x, level ?? this.getGroundBelow({ x, y: 1, z }).y, z, radius, travel);
+    if (level) this.hurricane.shelterY = level - SHELTER_DEPTH;
     for (const grenade of this.grenades.values()) {
       if (grenade.grenadeType !== 'molotov') continue;
       grenade.extinguished = true;

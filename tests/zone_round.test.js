@@ -13,7 +13,7 @@ import { RuleVoteRound } from '../src/rule_vote.js';
 import { UI } from '../src/ui.js';
 import { Weapon } from '../src/weapon.js';
 import { World } from '../src/world.js';
-import { walkGrid } from './map_sightlines.js';
+import { walkGrid, walkNetwork } from './map_sightlines.js';
 
 // Import dinâmico: sem o módulo, cada teste falha sozinho e os outros continuam.
 const zoneModule = await import('../src/zone_round.js').catch((error) => ({ loadError: error }));
@@ -178,17 +178,40 @@ function spotsOf(id) {
 const gapToRect = (p, minX, maxX, minZ, maxZ) =>
   Math.hypot(Math.max(minX - p.x, 0, p.x - maxX), Math.max(minZ - p.z, 0, p.z - maxZ));
 
+// O círculo inteiro tem um bloco por baixo, com o tampo na altura do lugar.
+function isOnSlab(map, p) {
+  const floor = map.obstacles.filter((o) => !o.noCollision && Math.abs(o.y + o.h / 2 - p.y) < 0.05);
+  const rings = [0, 1.75, 3.45].flatMap((r) => Array.from({ length: 24 }, (_, k) => [
+    p.x + Math.cos(k * (Math.PI / 12)) * r, p.z + Math.sin(k * (Math.PI / 12)) * r]));
+  return rings.every(([x, z]) => floor.some((o) => Math.abs(x - o.x) <= o.w / 2 && Math.abs(z - o.z) <= o.d / 2));
+}
+
+// Em mapa de dois andares, a grade do chão não basta: a rede de caminhada leva rampas e quedas.
+function assertReachableOnBothFloors(map, spots) {
+  const { nodes, out, idOf } = walkNetwork(map);
+  map.spawns.forEach((spawn, i) => {
+    const start = idOf(spawn.x, spawn.y, spawn.z);
+    assert.ok(nodes.has(start), `nascimento ${i} isolado`);
+    const seen = new Set([start]);
+    for (const node of seen) for (const next of out.get(node)) seen.add(next);
+    const lost = spots.filter((p) => !seen.has(idOf(p.x, p.y, p.z)));
+    assert.deepEqual(lost.slice(0, 3), [], `nascimento ${i}: ${lost.length} lugares sem caminho`);
+  });
+}
+
 // Problema do círculo de 3,5 m, ou null. Blocos inteiros abaixo do chão (galerias) não contam.
+// Em mapa com upperFloor, o lugar vale no seu andar: o chão ou a laje.
 function circleProblem(map, p) {
-  if (p.y !== 0) return 'fora do chão';
+  if (p.y !== 0 && !(map.upperFloor && p.y === map.upperFloor)) return 'fora do chão';
+  if (p.y && !isOnSlab(map, p)) return 'passa da borda da laje';
   if (Math.abs(p.x) + 3.5 > map.size / 2 || Math.abs(p.z) + 3.5 > map.size / 2) return 'sai do mapa';
   const hits = (r) => gapToRect(p, r.minX, r.maxX, r.minZ, r.maxZ) < 3.5 - 1e-6;
-  const block = map.obstacles.find((o) => !o.noCollision && o.y + o.h / 2 > 0.1 &&
+  const block = map.obstacles.find((o) => !o.noCollision && o.y + o.h / 2 > p.y + 0.1 &&
     hits({ minX: o.x - o.w / 2, maxX: o.x + o.w / 2, minZ: o.z - o.d / 2, maxZ: o.z + o.d / 2 }));
   if (block) return `obstáculo ${JSON.stringify(block)}`;
-  if ((map.ramps ?? []).some(hits)) return 'rampa';
-  if ((map.groundHoles ?? []).some(hits)) return 'buraco';
-  const tree = (map.trees ?? []).find((o) => {
+  if ((map.ramps ?? []).some((r) => (!p.y || r.yHigh > p.y + 0.1) && hits(r))) return 'rampa';
+  if (!p.y && (map.groundHoles ?? []).some(hits)) return 'buraco';
+  const tree = !p.y && (map.trees ?? []).find((o) => {
     const r = 0.42 * (o.scale ?? 1);
     return hits({ minX: o.x - r, maxX: o.x + r, minZ: o.z - r, maxZ: o.z + r });
   });
@@ -225,6 +248,7 @@ test('comp. 2 e Nunca: a pé, todos os nascimentos chegam a todos os lugares', a
   for (const id of PLAYABLE_MAP_IDS) {
     await t.test(id, () => {
       const { spots } = spotsOf(id);
+      if (MAPS[id].upperFloor) return assertReachableOnBothFloors(MAPS[id], spots);
       const walkFrom = walkGrid(MAPS[id]);
       const [first, ...others] = MAPS[id].spawns;
       const reaches = walkFrom(first);

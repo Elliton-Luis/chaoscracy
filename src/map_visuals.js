@@ -103,6 +103,16 @@ const MAP_VISUALS = {
     clouds: 0xffbca0,
     silhouette: 'city',
   },
+  maze_city: {
+    sky: { top: 0x3b4f9e, horizon: 0xffa860 },
+    fog: 0xc08878,
+    sun: { color: 0xffcc94, intensity: 2.5, direction: { x: -0.62, y: 0.5, z: 0.42 } },
+    hemisphere: { sky: 0xfff0e0, ground: 0x4a62a0, intensity: 2 },
+    fill: { color: 0x7090f0, intensity: 0.8 },
+    accent: 0xd8603c,
+    clouds: 0xffc8a8,
+    silhouette: 'city',
+  },
   sky_citadel: {
     sky: { top: 0x7436bc, horizon: 0xffbede },
     fog: 0xdcaad8,
