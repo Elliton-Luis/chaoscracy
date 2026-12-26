@@ -466,7 +466,7 @@ export class Game {
     this.input.onScopeToggle = () => {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
       if (this.weapon.config.isCloak) {
-        const invisRem = Math.max(0, ((local.cloakUntil || 0) - this._gameTimeMs) / 1000);
+        const invisRem = Math.max(0, ((this.localPlayer.cloakUntil || 0) - this._gameTimeMs) / 1000);
         const cdRem = Math.max(0, (this._cloakReadyAt - this._gameTimeMs) / 1000);
         const label = invisRem > 0.05 ? `INVIS ${Math.ceil(invisRem)}s` : cdRem > 0.05 ? `${Math.ceil(cdRem)}s` : 'PRONTO';
         const sub = invisRem > 0.05 ? 'INVISÍVEL' : cdRem > 0.05 ? 'COOLDOWN' : '10s';
@@ -3967,7 +3967,7 @@ export class Game {
 
     const { dx, dy } = this.input.consumeLookDelta();
     const adsMult = this.settings.adsSensitivity || 1;
-    const aimMult = !this._isAiming ? 1 : (this.weapon.config.hasScope ? 0.35 : 0.62) * adsMult;
+    const aimMult = !this._isAiming ? 1 : (this.weapon.config.aimSensitivity ?? (this.weapon.config.hasScope ? 0.35 : 0.62)) * adsMult;
     const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult;
 
     if (dx !== 0 || dy !== 0) {

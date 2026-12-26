@@ -11,6 +11,7 @@ export const BASE_WEAPONS = [
     id: 'dmr', slot: 55, name: 'Fuzil de Precisão DMR', shortName: 'DMR', summary: 'Semiautomática · 47 corpo · 85 HS · 10',
     rpm: 150, damage: 47, pellets: 1, headshotMultiplier: 1.8, magSize: 10, reloadTime: 2.2,
     maxRange: 140, automatic: false, spread: 0.02, adsSpread: 0.001, adsFov: 40, moveSpeedMult: 0.93,
+    hasScope: true, aimSensitivity: 0.62,
     tracerDuration: 0.11, tracerSpeed: 260, tracerColor: 0xbae6fd, recoilKick: 0.065, cameraKick: 0.03,
     soundProfile: 'rifle',
   },
