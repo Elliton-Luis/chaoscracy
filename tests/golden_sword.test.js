@@ -245,19 +245,19 @@ test('comp. 1 e 3: Lasca de Ouro é uma arma branca com os números do golpe com
   assert.ok(sword, 'arma existe');
   assert.deepEqual([sword.id, sword.name, sword.shortName, sword.melee], [SWORD, 'Lasca de Ouro', 'LASCA', true]);
   assert.equal(WEAPON_CATEGORIES.melee.filter((id) => id === SWORD).length, 1);
-  assert.deepEqual([sword.damage, sword.range, sword.rpm, sword.moveSpeedMult], [40, 2.7, 70, 1.1]);
+  assert.deepEqual([sword.damage, sword.range, sword.rpm, sword.moveSpeedMult], [45, 2.7, 70, 1.1]);
 });
 
-test('comp. 4 e 5: o Estouro Dourado tem 4,5 m, 70 de dano e 7 s de espera', () => {
+test('comp. 4 e 5: o Estouro Dourado tem 4,5 m, 79 de dano e 7 s de espera', () => {
   const skill = WEAPONS[SWORD]?.skill;
-  assert.deepEqual([skill?.name, skill?.radius, skill?.damage, skill?.cooldown], ['Estouro Dourado', 4.5, 70, 7]);
+  assert.deepEqual([skill?.name, skill?.radius, skill?.damage, skill?.cooldown], ['Estouro Dourado', 4.5, 79, 7]);
 });
 
-test('comp. 3: o golpe comum tira 40 de um só, no host', async (t) => {
+test('comp. 3: o golpe comum tira 45 de um só, no host', async (t) => {
   const host = await arena(t);
   place(host, 'c', 0, -2);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [60]);
+  assert.deepEqual(health(host, 'c'), [55]);
 });
 
 // Cores das peças do modelo da arma na mão.
@@ -311,7 +311,7 @@ test('comp. 9: a espada aparece no arsenal do menu e no da partida, e não entra
 
 // ---- Poder: área e dano ----
 
-for (const [distance, damage] of [[0, 70], [1.8, 56], [3.6, 42], [4.5, 35]]) {
+for (const [distance, damage] of [[0, 79], [1.8, 63.4], [3.6, 47.8], [4.5, 40]]) {
   test(`comp. 4 e 8: a ${distance} m o host tira ${damage}, e ignora o valor do convidado`, async (t) => {
     const host = await arena(t);
     place(host, 'c', distance, 0);
@@ -326,7 +326,7 @@ test('comp. 4: o poder acerta todos os inimigos em volta, em qualquer direção'
   place(host, 'c', 0, -2);
   place(host, 'd', -2, 0);
   attack(host, ['a', 'c', 'd']);
-  for (const id of ['a', 'c', 'd']) near(lost(host, id), 54.4, id);
+  for (const id of ['a', 'c', 'd']) near(lost(host, id), 61.7, id);
 });
 
 for (const distance of [4.6, 4.8, 20]) {
@@ -345,14 +345,14 @@ test('comp. 6 adulterada: vítima atrás da parede não sofre dano', async (t) =
   host.game.world.getColliders = () => [wall(1.4, 1.6)];
   attack(host, ['c', 'd']);
   assert.deepEqual(health(host, 'c'), [100]);
-  near(lost(host, 'd'), 46.7, 'sem parede');
+  near(lost(host, 'd'), 53, 'sem parede');
 });
 
 test('Nunca adulterada: vítima repetida na lista sofre o dano uma vez', async (t) => {
   const host = await arena(t);
   place(host, 'c', 1.8, 0);
   attack(host, ['c', 'c', 'c']);
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
 });
 
 test('comp. 6 adulterada: o poder não atinge aliados nem o próprio jogador', async (t) => {
@@ -372,7 +372,7 @@ test('comp. 5 e 6: só com aliado na área, o poder não acertou ninguém e a es
   place(host, 'c', -1.8, 0);
   wait(host, 2_000);
   attack(host, ['c']);
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
 });
 
 test('comp. 6: na cabeça, o poder não elimina de uma vez', async (t) => {
@@ -380,7 +380,7 @@ test('comp. 6: na cabeça, o poder não elimina de uma vez', async (t) => {
   place(host, 'c', 1.8, 0);
   attack(host, [hitOn('c', { isHead: true })]);
   assert.equal(player(host, 'c').alive, true);
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
 });
 
 // ---- Poder: espera e arma na mão ----
@@ -395,7 +395,7 @@ test('comp. 5 e 8 adulterada: a espera do host tem folga de 300 ms: recusa aos 6
   assert.deepEqual(health(host, 'c'), [100]);
   wait(host, 150);
   attack(host, ['c']);
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
 });
 
 test('comp. 5: sem acertar ninguém, a espera no host cai para 2 s', async (t) => {
@@ -407,7 +407,7 @@ test('comp. 5: sem acertar ninguém, a espera no host cai para 2 s', async (t) =
   assert.deepEqual(health(host, 'c'), [100]);
   wait(host, 400);
   attack(host, ['c']);
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
 });
 
 test('comp. 5 adulterada: uma lista só com alvo inválido conta como erro, e a espera é 2 s', async (t) => {
@@ -417,7 +417,7 @@ test('comp. 5 adulterada: uma lista só com alvo inválido conta como erro, e a 
   place(host, 'c', 1.8, 0);
   wait(host, 2_000);
   attack(host, ['c']);
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
 });
 
 for (const isSkill of [true, false]) {
@@ -446,7 +446,7 @@ test('Nunca adulterada: no golpe comum, a vítima repetida sofre o dano uma vez'
   const host = await arena(t);
   place(host, 'c', 0, -2);
   attack(host, ['c', 'c', 'c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [60]);
+  assert.deepEqual(health(host, 'c'), [55]);
 });
 
 test('comp. 6 adulterada: o golpe comum não atinge aliado', async (t) => {
@@ -462,10 +462,10 @@ test('comp. 3 e 8 adulterada: o host recusa o segundo golpe comum colado no prim
   attack(host, ['c'], { isSkill: false });
   wait(host, 100);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [60]);
+  assert.deepEqual(health(host, 'c'), [55]);
   wait(host, 760);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [20]);
+  assert.deepEqual(health(host, 'c'), [10]);
 });
 
 // ---- Poder: host e convidado jogando ----
@@ -481,7 +481,7 @@ test('comp. 4 e 5: o host usa o poder, acerta atrás de si e espera 7 s', async 
   place(host, 'a', 0, 10);
   place(host, 'c', 0, 12);
   assert.equal(cast(host), 7);
-  near(lost(host, 'c'), 54.4);
+  near(lost(host, 'c'), 61.7);
   assert.deepEqual(health(host, 'a'), [100]);
 });
 
@@ -515,8 +515,8 @@ test('comp. 4 e 8: o convidado usa o poder e o host aplica o dano nas duas máqu
   const { host, guest, relay } = await guestCaster(t);
   assert.equal(cast(guest), 7);
   relay();
-  near(lost(host, 'c'), 56, 'host');
-  near(lost(guest, 'c'), 56, 'convidado');
+  near(lost(host, 'c'), 63.4, 'host');
+  near(lost(guest, 'c'), 63.4, 'convidado');
 });
 
 test('comp. 5: o convidado que não acerta ninguém espera 2 s', async (t) => {
@@ -535,7 +535,7 @@ function assertHostMissed(host, attackerId) {
   place(host, 'c', 0, 1.8);
   player(host, 'c').spawnProtectionTimer = 0;
   attack(host, ['c'], { attacker: attackerId });
-  near(lost(host, 'c'), 56, 'o poder volta em 2 s');
+  near(lost(host, 'c'), 63.4, 'o poder volta em 2 s');
 }
 
 for (const distance of [4.55, 4.7, 4.85]) {
@@ -595,7 +595,7 @@ test('comp. 5 e 8: se só o host vê o alvo na área, o convidado termina com os
   place(host, 'c', 0, 1.8);
   assert.equal(cast(guest), 2);
   relay();
-  near(lost(host, 'c'), 56);
+  near(lost(host, 'c'), 63.4);
   near(guestWait(guest) * 1000, 7_000, 'espera do convidado em ms');
 });
 
@@ -618,7 +618,7 @@ test('comp. 8: o host não repassa o golpe comum que recusa', async (t) => {
   assert.equal(swings(host), 1);
   wait(host, 100);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual([swings(host), ...health(host, 'c')], [1, 60]);
+  assert.deepEqual([swings(host), ...health(host, 'c')], [1, 55]);
 });
 
 for (const isSkill of [true, false]) {
@@ -673,27 +673,27 @@ test('comp. 7: o anel aparece no host, em quem usa o poder e em quem só assiste
 
 // [dano, alcance, dano do poder, espera, raio ou alcance do poder] antes da task 24.
 const OTHER_MELEE = {
-  chainsaw: [20, 2.55, 65, 5.5, 3.1],
-  knife: [30, 2.1, 45, 4, 2.8],
-  katana: [42, 2.8, 68, 5.5, 4.5],
-  axe: [55, 2.5, 82, 6.5, 3.2],
-  sledgehammer: [62, 2.6, 72, 7, 4.4],
-  scythe: [45, 3.3, 60, 7.5, 3.8],
-  spear: [48, 3.8, 80, 5.5, 6],
-  machete: [58, 2.7, 76, 5.5, 3.4],
-  baseball_bat: [54, 2.85, 70, 6, 3.3],
-  crowbar: [50, 2.55, 72, 6, 3.1],
-  brass_knuckles: [40, 2.15, 66, 4.8, 2.8],
-  spring_staff: [32, 3.05, 22, 5.5, 4],
-  stop_sign: [34, 2.7, 0, 7, null],
-  spring_umbrella: [25, 3.1, 0, 5, null],
-  cast_iron_pan: [44, 2.35, 0, 5, null],
-  plunger: [27, 2.25, 0, 9, 39],
-  pizza_cutter: [22, 2.05, 18, 6, 2.2],
-  broken_keytar: [37, 2.75, 0, 7, 6.5],
+  chainsaw: [23, 2.55, 73, 5.5, 3.1],
+  knife: [34, 2.1, 51, 4, 2.8],
+  katana: [47, 2.8, 77, 5.5, 4.5],
+  axe: [62, 2.5, 93, 6.5, 3.2],
+  sledgehammer: [70, 2.6, 81, 7, 4.4],
+  scythe: [51, 3.3, 68, 7.5, 3.8],
+  spear: [54, 3.8, 90, 5.5, 6],
+  machete: [66, 2.7, 86, 5.5, 3.4],
+  baseball_bat: [61, 2.85, 79, 6, 3.3],
+  crowbar: [57, 2.55, 81, 6, 3.1],
+  brass_knuckles: [45, 2.15, 75, 4.8, 2.8],
+  spring_staff: [36, 3.05, 25, 5.5, 4],
+  stop_sign: [38, 2.7, 0, 7, null],
+  spring_umbrella: [28, 3.1, 0, 5, null],
+  cast_iron_pan: [50, 2.35, 0, 5, null],
+  plunger: [31, 2.25, 0, 9, 39],
+  pizza_cutter: [25, 2.05, 20, 6, 2.2],
+  broken_keytar: [42, 2.75, 0, 7, 6.5],
 };
 
-test('Nunca: as outras armas brancas não mudam de dano, alcance nem espera', () => {
+test('Nunca: nas outras armas brancas só o dano muda (task 26), e não o alcance nem a espera', () => {
   const now = Object.fromEntries(Object.keys(OTHER_MELEE).map((id) => {
     const weapon = WEAPONS[id];
     const skill = weapon.skill ?? {};

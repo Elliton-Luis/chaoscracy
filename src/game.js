@@ -16,6 +16,7 @@ import { admitGoldenStrike, countsAsHit, findGoldenBurstHits, resolveGoldenBurst
 import { TeamController } from './team_controller.js';
 import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
+import { applyNearMiss } from './near_miss.js';
 import { teamName } from './team_view.js';
 import { adjustChaosMovement, getLovePull, getRicochetLimit, isBlinkHidden, modifyChaosDamage, trimBouncePoints } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
@@ -4204,7 +4205,7 @@ export class Game {
           if (cut && cut.next <= this._gameTimeMs) {
             cut.next += 450;
             if (--cut.remaining === 0) delete player.oddStatus.slice;
-            this._hostProcessHit(cut.source, player.id, 6, false, false, 'pizza_cutter');
+            this._hostProcessHit(cut.source, player.id, WEAPONS.pizza_cutter.skill.bleedDamage, false, false, 'pizza_cutter');
             if (!player.alive) continue;
           }
           if (player === local || player.isDummy) this._hostCheckVoidFall(player, player.y);
@@ -5577,7 +5578,10 @@ export class Game {
       rocketMeshes,
       null,
       getRicochetLimit(cfg, this._chaosEffects)
-    );
+    ).map((pellet) => applyNearMiss(pellet, {
+      origin, shooter: local, players: this.players,
+      colliders: this.world.getColliders(), nearMissRadius: cfg.nearMissRadius,
+    }));
 
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {

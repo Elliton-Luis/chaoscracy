@@ -518,7 +518,7 @@ test('dano cai conforme a distância, exceto na Carabina Relâmpago', () => {
   assert.equal(arcMid, arcFar);
   assert.equal(computeDistanceFalloff(WEAPONS.arc_carbine, 120), 1);
 
-  assert.equal(computeWeaponDamage(WEAPONS.railgun, true, 130), 100);
+  assert.equal(computeWeaponDamage(WEAPONS.railgun, true, 130), 113);
   assert.ok(computeWeaponDamage(WEAPONS.railgun, false, 130) < WEAPONS.railgun.damage);
   assert.equal(WEAPONS.mark_pistol.mark.duration, 8);
 
@@ -686,7 +686,7 @@ test('crossbow é hitkill na cabeça, sniper nerfada, lançadores dão dano de i
   assert.ok(computeWeaponDamage(WEAPONS.crossbow, true, 80) >= 100);
 
   // 2. Sniper nerfada para favorecer trocação
-  assert.ok(WEAPONS.sniper.damage <= 36 && WEAPONS.sniper.rpm <= 30 && WEAPONS.sniper.headshotFarDamage <= 60);
+  assert.ok(WEAPONS.sniper.damage <= 41 && WEAPONS.sniper.rpm <= 30 && WEAPONS.sniper.headshotFarDamage <= 68);
 
   // 3. Granadas de lançadores (MGL e Recursão) têm dano de impacto direto
   assert.ok(WEAPONS.grenade_launcher.directImpactDamage >= 30);
@@ -767,7 +767,7 @@ test('Pistola Morteiro tem 5 tiros, pulo menor, explode no contato e dá alto da
   const hm = WEAPONS.heavy_mortar;
   assert.ok(WEAPON_CATEGORIES.primary.includes('heavy_mortar'));
   assert.equal(hm.magSize, 1);
-  assert.ok(hm.splashRadius >= 9 && hm.damage >= 140 && hm.infiniteFloorBounce);
+  assert.ok(hm.splashRadius >= 7 && hm.damage >= 125 && hm.infiniteFloorBounce);
   assert.ok(RELOAD_PROFILES.heavy_mortar);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140));
@@ -1358,7 +1358,7 @@ test('guarda-chuva aberto preserva a subida, freia a descida e fecha ao pousar',
     vz: 0, yaw: 0, grounded: false, umbrellaOpen: true };
   const withoutUmbrella = { ...body, umbrellaOpen: false };
   let normalLanded = false;
-  for (let tick = 0; tick < 90; tick++) {
+  for (let tick = 0; tick < 120; tick++) {
     stepPlayerPhysics(body, input, [], dt, PLAYER);
     stepPlayerPhysics(withoutUmbrella, input, [], dt, PLAYER);
     normalLanded ||= withoutUmbrella.grounded || withoutUmbrella.landImpact > 0;

@@ -35,6 +35,8 @@ npm run build
 
 A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Vento é uma arma primária: mire nos próprios pés para se impulsionar sem tomar dano. A Molotov quebra no impacto e deixa fogo no chão por 5 segundos.
 
+O arsenal primário tem também a M4 Carabina, a P90, o Fuzil de Precisão DMR, a Metralhadora LMG, a Escopeta Automática e a Espingarda de Dois Canos, que dá 2 tiros seguidos por clique.
+
 ## Regras de caos
 
 Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Democracia** (`D-…`) votam nas regras. Salas **Caos** (`C-…`) recebem regras aleatórias anunciadas no HUD, com intervalo em segundos configurado no menu pelo host (60 s por padrão). Salas **FPS** (`N-…`) seguem direto no combate após a escolha do mapa. O código de entrada determina o modo da sala.

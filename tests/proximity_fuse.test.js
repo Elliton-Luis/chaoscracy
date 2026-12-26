@@ -269,9 +269,14 @@ function hostDamage(weaponId, victimDistance, extra = {}) {
   return hits;
 }
 
-test('comp. 9: Morteiro Pesado por aproximação dá 109 a 3 m e 133 a 1 m', () => {
-  assert.deepEqual(hostDamage('heavy_mortar', 3), [109]);
-  assert.deepEqual(hostDamage('heavy_mortar', 1), [133]);
+test('T-26 comp. 4: Morteiro Pesado por aproximação dá 85 a 3 m e 112 a 1 m', () => {
+  assert.deepEqual(hostDamage('heavy_mortar', 3), [85]);
+  assert.deepEqual(hostDamage('heavy_mortar', 1), [112]);
+});
+
+test('T-26 comp. 4: a explosão do Morteiro Pesado dá dano a 6,9 m e não a 7,1 m', () => {
+  assert.deepEqual(hostDamage('heavy_mortar', 6.9), [33]);
+  assert.deepEqual(hostDamage('heavy_mortar', 7.1), []);
 });
 
 test('comp. 10: Pistola Morteiro ainda dá dano menor no quique do meio', () => {
@@ -301,17 +306,17 @@ test('comp. 10: Morteiro Pesado com aproximação ainda quica no chão sem limit
 
 // ---- Valores ----
 
-test('valores: RPG voa a 84 e a cadência não muda', () => {
-  assert.equal(WEAPONS.rpg.projectileSpeed, 84);
+test('valores: RPG voa a 75,6 e a cadência não muda', () => {
+  assert.equal(WEAPONS.rpg.projectileSpeed, 75.6);
   assert.equal(WEAPONS.rpg.rpm, 22);
 });
 
 test('valores: Escopeta, Shorty e Estilingue com o dano novo', () => {
-  assert.equal(WEAPONS.shotgun.damage, 22);
-  assert.equal(WEAPONS.shotgun.summary, '8x22 dano · 6');
-  assert.equal(WEAPONS.shorty.damage, 24);
-  assert.equal(WEAPONS.shorty.summary, '2 tiros · 8x24 perto · Curta');
-  assert.equal(WEAPONS.slingshot.damage, 60);
+  assert.equal(WEAPONS.shotgun.damage, 26);
+  assert.equal(WEAPONS.shotgun.summary, '8x26 dano · 6');
+  assert.equal(WEAPONS.shorty.damage, 29);
+  assert.equal(WEAPONS.shorty.summary, '2 tiros · 8x29 perto · Curta');
+  assert.equal(WEAPONS.slingshot.damage, 68);
 });
 
 test('valores: os dois morteiros têm o raio novo e o summary diz que explodem perto', () => {
@@ -325,5 +330,5 @@ test('Nunca muda outra arma: só os morteiros têm proximityRadius e a Bazuca ma
   const armed = [...WEAPON_LIST, ...Object.values(GRENADES)].filter((item) => item.proximityRadius);
   assert.deepEqual([...new Set(armed.map((item) => item.id))].sort(), ['heavy_mortar', 'mortar_pistol']);
   const { projectileSpeed, damage, splashRadius } = WEAPONS.bazooka;
-  assert.deepEqual({ projectileSpeed, damage, splashRadius }, { projectileSpeed: 84, damage: 120, splashRadius: 4.5 });
+  assert.deepEqual({ projectileSpeed, damage, splashRadius }, { projectileSpeed: 75.6, damage: 136, splashRadius: 4.5 });
 });

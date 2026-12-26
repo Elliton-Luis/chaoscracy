@@ -11,11 +11,15 @@ const CENTER_HEIGHT = 0.9;
 const CONTACT_RADIUS = 0.55;
 // Distâncias iniciais de 0 a 1,4 m, em passos de 0,1 m.
 const START_OFFSETS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4];
-// Valores de antes da task, para comparar o voo antigo com o novo.
+// Valores de antes da task 26, para comparar o Morteiro Pesado.
+const BEFORE_TASK_26 = { speed: 48, gravity: 50, minFloorBounceVy: 14.4, maxAge: 6 };
+// Valores de antes da aceleração dos mísseis, para comparar o voo antigo com o novo.
 const OLD_FLIGHT = {
   heavy_mortar: { speed: 24, gravity: 12.5, minFloorBounceVy: 7.2, maxAge: 12 },
   mortar_pistol: { speed: 26, gravity: 13.5, maxAge: 3.2 },
 };
+// A aceleração dobrou os dois morteiros; a task 26 tirou 10% do Morteiro Pesado.
+const FLIGHT_SPEED_UP = { heavy_mortar: 1.8, mortar_pistol: 2 };
 
 function makeWorld({ solidMeshes = [], ...extra } = {}) {
   return Object.assign(Object.create(World.prototype), {
@@ -60,11 +64,11 @@ function makeWall(x, thickness = 0.02) {
 
 test('comp. 1: as quatro armas de míssil têm os valores novos', () => {
   const { bazooka, rpg, heavy_mortar: heavy, mortar_pistol: pistol } = WEAPONS;
-  assert.equal(bazooka.projectileSpeed, 84);
-  assert.equal(rpg.projectileSpeed, 84);
-  assert.deepEqual([heavy.projectileSpeed, heavy.projectileGravity, heavy.minFloorBounceVy], [48, 50, 14.4]);
+  assert.equal(bazooka.projectileSpeed, 75.6);
+  assert.equal(rpg.projectileSpeed, 75.6);
+  assert.deepEqual([heavy.projectileSpeed, heavy.projectileGravity, heavy.minFloorBounceVy], [43.2, 40.5, 12.96]);
   assert.deepEqual([pistol.projectileSpeed, pistol.projectileGravity], [52, 54]);
-  assert.deepEqual([heavy.projectileLifetime, pistol.projectileLifetime], [6, 1.6]);
+  assert.deepEqual([heavy.projectileLifetime, pistol.projectileLifetime], [6.67, 1.6]);
 });
 
 test('comp. 1: nenhuma outra arma de projétil muda de velocidade, gravidade ou quique mínimo', () => {
@@ -73,10 +77,10 @@ test('comp. 1: nenhuma outra arma de projétil muda de velocidade, gravidade ou 
     .filter((w) => !missiles.includes(w.id) && (w.projectileSpeed || w.projectileGravity || w.minFloorBounceVy))
     .map((w) => [w.id, w.projectileSpeed, w.projectileGravity ?? 0, w.minFloorBounceVy ?? 0]);
   assert.deepEqual(others.sort(), [
-    ['blink_launcher', 30, 3.2, 0], ['espresso_pistol', 28, 8, 0], ['flare_pistol', 36, 4.5, 0],
-    ['glue_launcher', 32, 1.2, 0], ['gravity_launcher', 30, 0, 0], ['magnet_pistol', 25, 3, 0],
-    ['overdrive_pistol', 29, 2, 0], ['remote_pistol', 25, 4.5, 0], ['slingshot', 34, 12, 6.5],
-    ['throwing_knives', 43.5, 4.5, 0], ['wind_launcher', 28, 0, 0],
+    ['blink_launcher', 45, 3.2, 0], ['espresso_pistol', 42, 8, 0], ['flare_pistol', 54, 4.5, 0],
+    ['glue_launcher', 48, 1.2, 0], ['gravity_launcher', 45, 0, 0], ['magnet_pistol', 37.5, 3, 0],
+    ['overdrive_pistol', 43.5, 2, 0], ['remote_pistol', 37.5, 4.5, 0], ['slingshot', 34, 12, 6.5],
+    ['throwing_knives', 43.5, 4.5, 0], ['wind_launcher', 42, 0, 0],
   ]);
 });
 
@@ -86,19 +90,19 @@ test('Nunca muda dano, raio, cadência, munição ou recarga', () => {
     return [id, w.damage, w.splashRadius, w.rpm, w.magSize, w.reloadTime];
   });
   assert.deepEqual(stats, [
-    ['bazooka', 120, 4.5, 24, 1, 2.3], ['rpg', 130, 5.5, 22, 1, 2.6],
-    ['heavy_mortar', 145, 9, 28, 1, 2.9], ['mortar_pistol', 96, 3.6, 62, 5, 2],
+    ['bazooka', 136, 4.5, 24, 1, 2.3], ['rpg', 147, 5.5, 22, 1, 2.6],
+    ['heavy_mortar', 125, 7, 28, 1, 2.9], ['mortar_pistol', 96, 3.6, 62, 5, 2],
   ]);
 });
 
 // ---- Acerto ----
 
-test('comp. 2: a Bazuca e o RPG a 84 m/s acertam em cheio de qualquer distância inicial', async (t) => {
+test('comp. 2: a Bazuca e o RPG a 75,6 m/s acertam em cheio de qualquer distância inicial', async (t) => {
   for (const weaponId of ['bazooka', 'rpg']) {
     for (const offset of START_OFFSETS) {
       await t.test(`${weaponId} a ${offset} m`, () => {
         const world = makeWorld();
-        spawn(world, weaponId, { x: -10 - offset, speed: 84 });
+        spawn(world, weaponId, { x: -10 - offset, speed: 75.6 });
         const calls = runUntilDetonation(world, makePlayers(['v', 0]));
         assert.deepEqual(calls.map((call) => call.directHitPlayerId), ['v']);
         assert.ok(Math.abs(calls[0].point.x) <= CONTACT_RADIUS, `x=${calls[0].point.x}`);
@@ -221,7 +225,7 @@ function flyMortar(weaponId, aimY, flight) {
   return { landing: touches[0].x + 60, time: touches[0].time, bounceHeight };
 }
 
-test('comp. 3: os morteiros caem no mesmo ponto de antes, na metade do tempo', async (t) => {
+test('comp. 3: os morteiros caem no mesmo ponto de antes, em menos tempo', async (t) => {
   for (const weaponId of ['heavy_mortar', 'mortar_pistol']) {
     for (const aimY of [0, 0.4, 1]) {
       await t.test(`${weaponId} com mira ${aimY}`, () => {
@@ -229,7 +233,8 @@ test('comp. 3: os morteiros caem no mesmo ponto de antes, na metade do tempo', a
         const now = flyMortar(weaponId, aimY, { gravity: WEAPONS[weaponId].projectileGravity });
         assert.ok(Math.abs(now.landing - before.landing) <= before.landing * 0.05, `${before.landing} -> ${now.landing}`);
         // A folga de um passo cobre a resolução da medida de tempo.
-        assert.ok(Math.abs(now.time - before.time / 2) <= before.time * 0.025 + TICK, `${before.time} -> ${now.time}`);
+        assert.ok(Math.abs(now.time - before.time / FLIGHT_SPEED_UP[weaponId]) <= before.time * 0.025 + TICK,
+          `${before.time} -> ${now.time}`);
       });
     }
   }
@@ -246,6 +251,18 @@ test('comp. 4: o Morteiro Pesado quica na mesma altura de antes', async (t) => {
   }
 });
 
+test('T-26 comp. 5: o Morteiro Pesado cai no mesmo ponto e quica na mesma altura de antes da task', async (t) => {
+  for (const aimY of [0, 0.4, 1]) {
+    await t.test(`mira ${aimY}`, () => {
+      const before = flyMortar('heavy_mortar', aimY, BEFORE_TASK_26);
+      const now = flyMortar('heavy_mortar', aimY, { gravity: WEAPONS.heavy_mortar.projectileGravity });
+      assert.ok(Math.abs(now.landing - before.landing) <= before.landing * 0.05, `${before.landing} -> ${now.landing}`);
+      assert.ok(Math.abs(now.bounceHeight - before.bounceHeight) <= before.bounceHeight * 0.1,
+        `${before.bounceHeight} -> ${now.bounceHeight}`);
+    });
+  }
+});
+
 /** Voa até a detonação, com os quiques, e devolve onde e quando o voo termina. */
 function flyToEnd(weaponId, aimY, { maxAge, minFloorBounceVy, ...flight }) {
   const world = makeWorld({ solidMeshes: [makeFloor()] });
@@ -256,7 +273,7 @@ function flyToEnd(weaponId, aimY, { maxAge, minFloorBounceVy, ...flight }) {
   return { x: point.x, y: point.y, time: projectile.age };
 }
 
-test('comp. 3: o tiro alto dos morteiros termina no mesmo lugar de antes, na metade do tempo', async (t) => {
+test('comp. 3: o tiro alto dos morteiros termina no mesmo lugar de antes, em menos tempo', async (t) => {
   for (const weaponId of ['heavy_mortar', 'mortar_pistol']) {
     for (const aimY of [1.5, 2.5, 4]) {
       await t.test(`${weaponId} com mira ${aimY}`, () => {
@@ -264,7 +281,8 @@ test('comp. 3: o tiro alto dos morteiros termina no mesmo lugar de antes, na met
         const now = flyToEnd(weaponId, aimY, { gravity: WEAPONS[weaponId].projectileGravity });
         const gap = Math.hypot(now.x - before.x, now.y - before.y);
         assert.ok(gap <= (before.x + 60) * 0.05, `${JSON.stringify(before)} -> ${JSON.stringify(now)}`);
-        assert.ok(Math.abs(now.time - before.time / 2) <= before.time * 0.025 + TICK, `${before.time} -> ${now.time}`);
+        assert.ok(Math.abs(now.time - before.time / FLIGHT_SPEED_UP[weaponId]) <= before.time * 0.025 + TICK,
+          `${before.time} -> ${now.time}`);
       });
     }
   }
@@ -272,7 +290,7 @@ test('comp. 3: o tiro alto dos morteiros termina no mesmo lugar de antes, na met
 
 test('comp. 5: na velocidade nova, a aproximação vale dos dois lados do raio', async (t) => {
   const cases = [
-    ['heavy_mortar', 48, 4.4, 1], ['heavy_mortar', 48, 4.6, 0],
+    ['heavy_mortar', 43.2, 4.4, 1], ['heavy_mortar', 43.2, 4.6, 0],
     ['mortar_pistol', 52, 2.1, 1], ['mortar_pistol', 52, 2.3, 0],
   ];
   for (const [weaponId, speed, side, expected] of cases) {
