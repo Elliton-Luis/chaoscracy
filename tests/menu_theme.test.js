@@ -803,11 +803,25 @@ test('T-13 Nunca: o CSS escuro não alcança o mapa, o HUD, o placar nem as core
 
 // --- Logo ---
 
-test('T-13 comp. 10: o logo escuro só troca o preto pelo claro', () => {
+const logoColors = (path) => [...readProjectFile(path).matchAll(/fill="(#\w+)"/g)].map((found) => found[1]);
+
+test('T-30 comp. 1 e 2: o logo escuro é o claro com o preto e o vermelho trocados, e a sombra igual', () => {
   const light = readProjectFile('public/logo.svg');
   const dark = readProjectFile('public/logo-dark.svg');
-  assert.deepEqual([...light.matchAll(/fill="(#\w+)"/g)].map((found) => found[1]), ['#e3e0d4', '#b3201a', '#1d1d19']);
-  assert.equal(dark.replaceAll('\r', ''), light.replaceAll('#1d1d19', '#e6e3d8').replaceAll('\r', ''));
+  assert.deepEqual(logoColors('public/logo.svg'), ['#e3e0d4', '#b3201a', '#1d1d19']);
+  assert.deepEqual(logoColors('public/logo-dark.svg'), ['#e3e0d4', '#d8342a', '#0b0c0a']);
+  assert.equal(dark.replaceAll('\r', ''),
+    light.replaceAll('#1d1d19', '#0b0c0a').replaceAll('#b3201a', '#d8342a').replaceAll('\r', ''));
+});
+
+test('T-30 comp. 3: no logo escuro, a letra e a sombra têm contraste de 3 para 1 nas duas palavras', async (t) => {
+  const [shadow, red, black] = logoColors('public/logo-dark.svg');
+  for (const [word, letter] of [['CAOS', red], ['CRACIA', black]]) {
+    await t.test(word, () => {
+      const ratio = contrast(letter, shadow);
+      assert.equal(ratio >= 3, true, `${letter} sobre ${shadow} dá ${ratio.toFixed(2)}:1`);
+    });
+  }
 });
 
 test('T-13 comp. 10 e T-29 comp. 3: aparece um logo por tema, e o leitor de tela lê Caoscracia uma vez', async (t) => {
