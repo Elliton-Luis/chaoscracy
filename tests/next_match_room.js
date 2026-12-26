@@ -40,10 +40,11 @@ registerHooks({
 });
 
 const { Game } = await import('../src/game.js');
-const { MSG, parseRoomCode, ROOM_MODES } = await import('../src/network/protocol.js');
+const { MSG, ROOM_MODES } = await import('../src/network/protocol.js');
 export { MSG, ROOM_MODES };
 
 export const HOST = 'peer-host';
+export const ROOM_CODE = 'K7PM4';
 export const PREVIOUS_MAP = 'forest_camp';
 const STEP_MS = 100;
 
@@ -121,8 +122,8 @@ export function createRoom(t) {
     peer.game.net = new Proxy({
       connections: new Map(), localId: id,
       hasConnectedPeers: () => peer.game.net.connections.size > 0,
-      createRoom: async (mode) => ({ roomCode: `${ROOM_MODES[mode].prefix}-ABC234`, peerId: id, mode }),
-      joinRoom: async (code) => ({ roomCode: code, peerId: id, mode: parseRoomCode(code).mode }),
+      createRoom: async (mode) => ({ roomCode: ROOM_CODE, peerId: id, mode }),
+      joinRoom: async (code) => ({ roomCode: code, peerId: id, hostPeerId: HOST }),
       sendEvent: (to, msg) => send(id, isHost ? to : HOST, msg),
       broadcastEvent: broadcast,
     }, { get: (target, key) => (key in target ? target[key] : () => {}) });
@@ -156,7 +157,7 @@ export function createRoom(t) {
       flush();
       return peer;
     },
-    async join(id, code = 'N-ABC234') {
+    async join(id, code = ROOM_CODE) {
       const peer = open(id);
       peers.get(HOST).game.net.connections.set(id, {});
       current = peer;
@@ -222,9 +223,8 @@ export async function endMatch(room, host) {
 export async function finishedMatch(t, { guests = ['peer-bia'], mode = 'normal', objective = 'deathmatch' } = {}) {
   const room = createRoom(t);
   const host = await room.host({ mode, objective });
-  const code = `${ROOM_MODES[mode].prefix}-ABC234`;
   const others = [];
-  for (const id of guests) others.push(await room.join(id, code));
+  for (const id of guests) others.push(await room.join(id));
   await playMatch(room, host);
   await endMatch(room, host);
   room.sent.length = 0;

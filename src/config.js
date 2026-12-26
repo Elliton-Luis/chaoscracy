@@ -25,7 +25,7 @@ export const NETWORK = {
   INTERPOLATION_DELAY_MS: 80,
   MAX_SNAPSHOT_BUFFER: 20,
   ROOM_PREFIX: 'fps-p2p-',
-  CODE_LENGTH: 6,
+  CODE_LENGTH: 5,
   // Servidores STUN públicos para descoberta de IP.
   // Para redes com NAT restrito, adicione servidores TURN aqui.
   ICE_SERVERS: [

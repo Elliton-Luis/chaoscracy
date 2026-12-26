@@ -145,7 +145,7 @@ test('comp. 8: a sala FPS que vira Democracia abre a votação de regras', async
 test('comp. 7, 8 e 13: a sala Caos que vira FPS perde as regras, e o convidado com código C- acompanha', async (t) => {
   const room = createRoom(t);
   const host = await room.host({ mode: 'chaos' });
-  const guest = await room.join('peer-bia', 'C-ABC234');
+  const guest = await room.join('peer-bia');
   await playMatch(room, host);
   room.advance(0.5);
   await endMatch(room, host);
@@ -202,7 +202,7 @@ test('comp. 13: quem entra com código N- numa sala que virou Democracia usa o m
   const { room, host, guests: [guest] } = await finishedMatch(t);
   decide(room, [host, guest], { rules: 'Democracia', objective: 'CTF' });
   for (const peer of [host, guest]) room.as(peer, () => peer.game._resetRuleRound());
-  const late = await room.join('peer-caio', 'N-ABC234');
+  const late = await room.join('peer-caio');
   assert.deepEqual([late.game._roomMode, late.game._matchObjective], ['democracy', 'ctf']);
   assert.equal(fromHost(room, MSG.WELCOME).at(-1).roomMode, 'democracy');
 });
@@ -210,7 +210,7 @@ test('comp. 13: quem entra com código N- numa sala que virou Democracia usa o m
 test('comp. 13: LOBBY_STATE e MAP_CHANGE levam roomMode e o convidado o aplica antes do objetivo', async (t) => {
   const room = createRoom(t);
   const host = await room.host({ mode: 'democracy', objective: 'ctf' });
-  const guest = await room.join('peer-bia', 'N-ABC234');
+  const guest = await room.join('peer-bia');
   assert.equal(fromHost(room, MSG.LOBBY_STATE).at(-1).roomMode, 'democracy');
   assert.deepEqual([guest.game._roomMode, guest.game._matchObjective], ['democracy', 'ctf']);
   await playMatch(room, host);
@@ -221,14 +221,14 @@ test('comp. 13: LOBBY_STATE e MAP_CHANGE levam roomMode e o convidado o aplica a
   assert.equal(guest.game._roomMode, 'democracy');
 });
 
-test('comp. 13: sem o campo roomMode vale a letra do código', async (t) => {
-  // Sem host na sala: o convidado só tem a letra do código.
+test('comp. 13 (task 42 comp. 6): sem o campo roomMode o convidado mantém o modo que o host enviou', async (t) => {
   const room = createRoom(t);
-  const guest = room.open('peer-bia');
-  await room.run(guest, async (game) => { await game._joinRoom({ name: 'Bia', code: 'D-ABC234' }); });
+  const host = await room.host({ mode: 'chaos', objective: 'ctf' });
+  const guest = await room.join('peer-bia');
   await room.run(guest, (game) => game._onEventMessage(HOST,
     { type: MSG.LOBBY_STATE, objective: 'ctf', phase: 'waiting', players: [] }));
-  assert.deepEqual([guest.game._roomMode, guest.game._matchObjective], ['democracy', 'ctf']);
+  assert.equal(fromHost(room, MSG.LOBBY_STATE).at(-1).roomMode, 'chaos');
+  assert.deepEqual([host.game._roomMode, guest.game._roomMode, guest.game._matchObjective], ['chaos', 'chaos', 'ctf']);
 });
 
 // ---- Quem entra e quem sai ----
@@ -265,7 +265,7 @@ test('comp. 9: quem entra durante a votação vê a tela e o voto dele conta', a
 test('corrida: quem entra entre o resultado e o começo da partida entra na partida nova', async (t) => {
   const { room, host, guests: [bia] } = await finishedMatch(t);
   decide(room, [host, bia], { map: 'Outro mapa', rules: 'Caos' });
-  const late = await room.join('peer-caio', 'N-ABC234');
+  const late = await room.join('peer-caio');
   assert.deepEqual([late.game._lobbyPhase, late.game._roomMode, screenOpen(late)], ['voting', 'chaos', false]);
   await room.run(host, (game) => game._hostFinishMapVote());
   assert.equal(starts(room).length, 1);

@@ -776,8 +776,8 @@ test('comp. 14 e 16: o HUD da Caça ao Líder mostra o líder, "você" ou sem l�
 test('comp. 17: o lobby e o código da sala mostram o nome do modo', () => {
   for (const [objective, name] of [['gungame', 'Gun Game'], ['leader_hunt', 'Caça ao Líder']]) {
     const ui = fakeUi();
-    ui.ui.showLobby('D-ABC234', false, 'democracy', 5, objective);
-    ui.ui.showGame('D-ABC234', WEAPONS.ak47, 'democracy', false, objective);
+    ui.ui.showLobby('K7PM4', false, 'democracy', 5, objective);
+    ui.ui.showGame('K7PM4', WEAPONS.ak47, 'democracy', false, objective);
     assert.ok(ui.el.lobbyRoomCode.textContent.includes(name), objective);
     assert.ok(ui.el.hudRoomCode.textContent.includes(name), objective);
   }

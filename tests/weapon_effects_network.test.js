@@ -91,8 +91,8 @@ function createPeer(t, id) {
     interpolator: new StateInterpolator(), syncScheduler: new SyncScheduler(),
     net: stub({
       connections: new Map(), localId: id, hasConnectedPeers: () => false,
-      createRoom: async (mode) => ({ roomCode: 'X-ABC234', peerId: id, mode }),
-      joinRoom: async () => ({ roomCode: 'X-ABC234', peerId: id, mode: 'chaos' }),
+      createRoom: async (mode) => ({ roomCode: 'K7PM4', peerId: id, mode }),
+      joinRoom: async () => ({ roomCode: 'K7PM4', peerId: id, hostPeerId: 'a' }),
       broadcastEvent: (msg, except) => push(null, msg, except),
       sendEvent: (peerId, msg) => push(peerId, msg),
     }),
@@ -151,7 +151,7 @@ async function match(t) {
   for (const id of ['b', 'c']) {
     const guest = createPeer(t, id);
     guest.read = host.outbox.length;
-    await guest.game._joinRoom({ name: id, code: 'X-ABC234' });
+    await guest.game._joinRoom({ name: id, code: 'K7PM4' });
     guest.sent = 0;
     host.game.net.connections.set(id, {});
     guests.push(guest);

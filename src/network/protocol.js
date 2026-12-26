@@ -51,9 +51,9 @@ export const MSG = {
 };
 
 export const ROOM_MODES = {
-  democracy: { prefix: 'D', label: 'Democracia' },
-  chaos: { prefix: 'C', label: 'Caos' },
-  normal: { prefix: 'N', label: 'FPS' },
+  democracy: { label: 'Democracia' },
+  chaos: { label: 'Caos' },
+  normal: { label: 'FPS' },
 };
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -69,24 +69,20 @@ export function createRoomInviteUrl(location, code) {
   return url.toString();
 }
 
-export function generateRoomCode(mode = 'democracy', length = 6) {
-  const prefix = ROOM_MODES[mode]?.prefix;
-  if (!prefix) throw new Error('Modo de sala inválido.');
+export function generateRoomCode(length = 5) {
   let code = '';
   for (let i = 0; i < length; i++) {
     code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   }
-  return `${prefix}-${code}`;
+  return code;
 }
 
-export function parseRoomCode(rawCode, length = 6) {
-  const code = rawCode.trim().toUpperCase();
-  const mode = Object.keys(ROOM_MODES).find((key) => code.startsWith(`${ROOM_MODES[key].prefix}-`));
-  const suffix = code.slice(2);
-  if (!mode || suffix.length !== length || [...suffix].some((char) => !CODE_CHARS.includes(char))) {
-    throw new Error('Use um código completo, como D-ABC234, C-ABC234 ou N-ABC234.');
+export function parseRoomCode(rawCode, length = 5) {
+  const code = rawCode.replace(/[\s-]/g, '').toUpperCase();
+  if (code.length !== length || [...code].some((char) => !CODE_CHARS.includes(char))) {
+    throw new Error(`Use o código completo, com ${length} caracteres, como K7PM4.`);
   }
-  return { code, mode };
+  return code;
 }
 
 export function round3(n) {

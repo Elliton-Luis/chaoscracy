@@ -347,7 +347,7 @@ test('T-13 comp. 7: o script do head resolve o tema antes do módulo do jogo', a
 });
 
 test('T-13 comp. 7: o head lê a chave atual e mantém o sinal do convite', () => {
-  const page = runHead({ stored: '{"menuTheme":"dark"}', search: '?room=D-ABC234' });
+  const page = runHead({ stored: '{"menuTheme":"dark"}', search: '?room=K7PM4' });
   assert.equal(page.keys.includes(SETTINGS_KEY), true);
   assert.equal(page.theme, 'dark');
   assert.equal(page.root.classList.contains('has-invite-link'), true);

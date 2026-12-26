@@ -39,7 +39,7 @@ O arsenal primário tem também a M4 Carabina, a P90, o Fuzil de Precisão DMR, 
 
 ## Regras de caos
 
-Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Democracia** (`D-…`) votam nas regras. Salas **Caos** (`C-…`) recebem regras aleatórias anunciadas no HUD, com intervalo em segundos configurado no menu pelo host (60 s por padrão). Salas **FPS** (`N-…`) seguem direto no combate após a escolha do mapa. O código de entrada determina o modo da sala.
+Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Democracia** votam nas regras. Salas **Caos** recebem regras aleatórias anunciadas no HUD, com intervalo em segundos configurado no menu pelo host (60 s por padrão). Salas **FPS** seguem direto no combate após a escolha do mapa. O código da sala tem 5 caracteres, como `K7PM4`. O campo de entrada aceita letras minúsculas, espaços e traços. O host define o modo da sala, e o convidado recebe o modo dele.
 
 Em **Democracia** e **Caos**, o host pode escolher **Mata-mata** ou **CTF — Rei da Torre**. No CTF, pegue a bandeira no topo da torre e ganhe um ponto por segundo de posse. O portador é revelado periodicamente; na morte, a bandeira cai. Se ficar dez segundos sem dono, ela volta ao topo. Pontos de bandeira decidem a partida, e eliminações são o primeiro desempate.
 

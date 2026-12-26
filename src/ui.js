@@ -712,6 +712,11 @@ export class UI {
     return ` · ${objective === 'ctf' ? 'CTF' : MATCH_OBJECTIVES[objective].label}`;
   }
 
+  _roomTitle(roomCode, modeLabel, objective) {
+    const modePart = modeLabel ? ` · ${modeLabel}` : '';
+    return `${roomCode}${modePart}${this._objectiveSuffix(objective)}`;
+  }
+
   _bindSelectors() {
     this.el.playerName?.addEventListener('input', () => this._saveProfile());
     const updateChaosIntervalVisibility = () => {
@@ -1198,7 +1203,7 @@ export class UI {
   showGame(roomCode, weaponConfig, mode = 'democracy', testMode = false, objective = 'deathmatch') {
     this.setPracticeChallenges(null);
     this._currentRoomCode = roomCode;
-    this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
+    this.el.hudRoomCode.textContent = this._roomTitle(roomCode, testMode ? 'Modo livre' : ROOM_MODES[mode]?.label, objective);
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
     this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy' || objective === 'coup');
     this._keyLabel(this.el.btnPauseRulesCatalog).textContent = testMode ? 'Configurar Regras (T)' : 'Todas as Regras';
@@ -1422,7 +1427,7 @@ export class UI {
     this.el.deathOverlay.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.lobbyOverlay?.classList.remove('hidden');
-    this._lobbyTitle = `${roomCode} · ${ROOM_MODES[mode].label}${this._objectiveSuffix(objective)}`;
+    this._lobbyTitle = this._roomTitle(roomCode, ROOM_MODES[mode]?.label, objective);
     if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = this._lobbyTitle;
     if (matchMinutes != null) this.setMatchDurationMinutes(matchMinutes);
     if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.disabled = !isHost;

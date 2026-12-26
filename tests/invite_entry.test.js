@@ -42,7 +42,7 @@ class FakePeer extends Emitter {
 // Import dinâmico: sem o módulo, cada teste falha com o motivo.
 const inviteModule = await import('../src/invite_entry.js').catch((error) => ({ loadError: error }));
 
-const CODE = 'D-ABC234';
+const CODE = 'K7PM4';
 const ORIGIN = 'https://jogo.test';
 const INVITE_PIECES = ['#invite-name', '#invite-status', '#invite-room-code', '#btn-invite-join', '#btn-invite-menu'];
 
@@ -149,7 +149,7 @@ function openPage(t, { path = `/arena/?room=${CODE}`, profile, storage = createS
       joinRoom: (code) => new Promise((resolve, reject) => {
         connections.push({
           code,
-          accept: () => resolve({ roomCode: code, peerId: 'guest', mode: 'democracy' }),
+          accept: () => resolve({ roomCode: code, peerId: 'guest', hostPeerId: 'host' }),
           fail: (message, type) => reject(Object.assign(new Error(message), { type })),
         });
       }),
@@ -212,8 +212,8 @@ async function enterRoom(page) {
 
 test('T-12 comp. 1: com ?room ou ?sala abre o convite, sem menu nem etapas', async (t) => {
   for (const [query, code] of [
-    ['room=D-ABC234', 'D-ABC234'], ['sala=C-XYZ789', 'C-XYZ789'],
-    ['room=d-abc234', 'D-ABC234'], ['sala=%20%20n-abc234%20%20', 'N-ABC234'], ['room=+d-abc234+', 'D-ABC234'],
+    ['room=K7PM4', 'K7PM4'], ['sala=XYZ78', 'XYZ78'],
+    ['room=k7pm4', 'K7PM4'], ['sala=%20%20abc23%20%20', 'ABC23'], ['room=+k7pm4+', 'K7PM4'],
   ]) {
     await t.test(query, (sub) => {
       const page = openPage(sub, { path: `/arena/?${query}` });
@@ -373,7 +373,7 @@ test('T-12 comp. 7: Ir para o menu limpa o endereço, abre o menu e guarda as es
 });
 
 test('T-12 comp. 7: clearAddress tira room e sala e mantém os outros parâmetros', (t) => {
-  const page = openPage(t, { path: '/arena/?utm=1&room=d-abc234&sala=C-XYZ789&debug=a%20b' });
+  const page = openPage(t, { path: '/arena/?utm=1&room=k7pm4&sala=XYZ78&debug=a%20b' });
   page.invite.clearAddress();
   assert.deepEqual([...paramsOf(page)].map(([key, value]) => `${key}=${value}`), ['utm=1', 'debug=a b']);
   assert.equal(page.location.pathname, '/arena/');

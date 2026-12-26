@@ -121,7 +121,7 @@ test('T-05 comp. 6: sair da sala volta ao menu no mesmo passo', async (t) => {
     await t.test(step, (sub) => {
       const menu = mountMenu(sub);
       menu.tab(step).click();
-      menu.ui.showLobby('D-ABC234', true, 'democracy', 5, 'deathmatch');
+      menu.ui.showLobby('K7PM4', true, 'democracy', 5, 'deathmatch');
       menu.$('#menu-screen').classList.add('hidden');
       menu.ui.showMenu();
       assert.deepEqual(visiblePanels(menu), [step]);
@@ -253,11 +253,11 @@ test('T-05 comp. 12: entrar por código, por botão ou Enter, funciona em qualqu
       const menu = mountMenu(sub);
       menu.tab(step).click();
       const input = menu.$('#room-code-input');
-      input.value = ' d-abc234 ';
+      input.value = ' k7pm4 ';
       assert.deepEqual([isVisible(input), isVisible(menu.$('#btn-join'))], [true, true]);
       menu.$('#btn-join').click();
       input.dispatch('keydown', { key: 'Enter' });
-      assert.deepEqual(menu.calls.join.map((sent) => sent.code), ['D-ABC234', 'D-ABC234']);
+      assert.deepEqual(menu.calls.join.map((sent) => sent.code), ['K7PM4', 'K7PM4']);
       assert.deepEqual(Object.keys(menu.calls.join[0]).sort(), [...APPEARANCE_KEYS, 'code'].sort());
     });
   }

@@ -796,9 +796,10 @@ export class Game {
     }
     this.ui.setMenuBusy(true, `Conectando à sala ${code}...`);
     try {
-      const { roomCode, peerId, mode } = await this.net.joinRoom(code);
+      const { roomCode, peerId } = await this.net.joinRoom(code);
       this.isHost = false;
-      this._roomMode = mode;
+      // O modo é do host: fica vazio até a primeira mensagem dele.
+      this._roomMode = null;
       this._matchObjective = 'deathmatch';
       this.teams.clear();
       this._roomCode = roomCode;

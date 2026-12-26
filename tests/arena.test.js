@@ -17,7 +17,7 @@ import { batchStaticMeshes, DenseInstances, SpatialMeshGrid } from '../src/rende
 import { World } from '../src/world.js';
 import { findBlockedRampFronts, findRampProximityOverlaps, makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
-import { createRoomInviteUrl, createShotMessage, createStateMessage, generateRoomCode, parseRoomCode, roomCodeFromSearch } from '../src/network/protocol.js';
+import { createRoomInviteUrl, createShotMessage, createStateMessage, roomCodeFromSearch } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
@@ -27,10 +27,10 @@ import { makeUndergroundTunnel } from '../src/map_structures.js';
 import { match, openMap, place, run } from './fake_party_game.js';
 
 test('link de convite preenche o código e aceita links antigos', () => {
-  const invite = new URL(createRoomInviteUrl({ origin: 'https://example.com', pathname: '/jogo/' }, 'd-abc234'));
+  const invite = new URL(createRoomInviteUrl({ origin: 'https://example.com', pathname: '/jogo/' }, 'k7pm4'));
   assert.equal(invite.pathname, '/jogo/');
-  assert.equal(roomCodeFromSearch(invite.search), 'D-ABC234');
-  assert.equal(roomCodeFromSearch('?sala=c-abc234'), 'C-ABC234');
+  assert.equal(roomCodeFromSearch(invite.search), 'K7PM4');
+  assert.equal(roomCodeFromSearch('?sala=xyz78'), 'XYZ78');
   assert.equal(roomCodeFromSearch('?outro=valor'), '');
 });
 
@@ -1392,7 +1392,6 @@ test('outros clientes recebem a abertura e o fechamento do guarda-chuva', () => 
 });
 
 test('modo Caos troca a regra após cada minuto sem abrir votação', () => {
-  assert.equal(parseRoomCode(generateRoomCode('chaos')).mode, 'chaos');
   const round = new RuleVoteRound(() => 0);
   assert.equal(round.stepAutomatic(100), false);
   assert.equal(round.stepAutomatic(60_099), false);

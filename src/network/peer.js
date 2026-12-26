@@ -7,6 +7,7 @@ import { NETWORK } from '../config.js';
 import { CHANNELS, generateRoomCode, parseRoomCode } from './protocol.js';
 
 const JOIN_TIMEOUT_MS = 12000;
+const ROOM_CODE_ATTEMPTS = 5;
 
 export class PeerNetwork {
   constructor() {
@@ -31,40 +32,50 @@ export class PeerNetwork {
   createRoom(mode = 'democracy') {
     this.disconnect();
     this.isHost = true;
-    this.roomCode = generateRoomCode(mode, NETWORK.CODE_LENGTH);
-    const peerId = NETWORK.ROOM_PREFIX + this.roomCode;
+    return new Promise((resolve, reject) => this._openRoomPeer({ mode, attempt: 1, resolve, reject }));
+  }
 
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      this.peer = new Peer(peerId, {
-        config: { iceServers: NETWORK.ICE_SERVERS },
-      });
+  // Todo evento confere o Peer atual: um Peer descartado por nova tentativa ou saída não age mais.
+  _openRoomPeer({ mode, attempt, resolve, reject }) {
+    const roomCode = generateRoomCode(NETWORK.CODE_LENGTH);
+    const peer = new Peer(NETWORK.ROOM_PREFIX + roomCode, {
+      config: { iceServers: NETWORK.ICE_SERVERS },
+    });
+    this.peer = peer;
+    this.roomCode = roomCode;
+    let settled = false;
 
-      this.peer.on('open', (id) => {
-        this.localPeerId = id;
-        if (!settled) {
-          settled = true;
-          resolve({ roomCode: this.roomCode, peerId: id, mode });
-        }
-        if (this.onReady) this.onReady({ isHost: true, roomCode: this.roomCode, peerId: id });
-      });
+    peer.on('open', (id) => {
+      if (this.peer !== peer) return;
+      this.localPeerId = id;
+      if (!settled) {
+        settled = true;
+        resolve({ roomCode, peerId: id, mode });
+      }
+      if (this.onReady) this.onReady({ isHost: true, roomCode, peerId: id });
+    });
 
-      this.peer.on('connection', (conn) => {
-        this._registerConnection(conn);
-      });
+    peer.on('connection', (conn) => {
+      if (this.peer === peer) this._registerConnection(conn);
+    });
 
-      this.peer.on('error', (err) => {
-        if (!settled) {
-          settled = true;
-          reject(err);
-        }
-        if (this.onError) this.onError(err);
-      });
+    peer.on('error', (err) => {
+      if (this.peer !== peer) return;
+      if (!settled && err.type === 'unavailable-id' && attempt < ROOM_CODE_ATTEMPTS) {
+        peer.destroy();
+        this._openRoomPeer({ mode, attempt: attempt + 1, resolve, reject });
+        return;
+      }
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+      if (this.onError) this.onError(err);
     });
   }
 
   async joinRoom(rawCode) {
-    const { code, mode } = parseRoomCode(rawCode, NETWORK.CODE_LENGTH);
+    const code = parseRoomCode(rawCode, NETWORK.CODE_LENGTH);
     this.disconnect();
     this.isHost = false;
     this.roomCode = code;
@@ -77,7 +88,7 @@ export class PeerNetwork {
 
       this._trackPendingJoin({
         reject,
-        succeed: (hostPeerId) => resolve({ roomCode: code, peerId: this.localPeerId, hostPeerId, mode }),
+        succeed: (hostPeerId) => resolve({ roomCode: code, peerId: this.localPeerId, hostPeerId }),
       });
 
       peer.on('open', (id) => {

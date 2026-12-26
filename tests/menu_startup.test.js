@@ -100,8 +100,8 @@ function openPage(t, { search = '' } = {}) {
       const outbox = [];
       game.net = new Proxy({
         connections: new Map(), localId: id, outbox, hasConnectedPeers: () => false,
-        createRoom: async (mode) => ({ roomCode: 'X-ABC234', peerId: id, mode }),
-        joinRoom: async () => ({ roomCode: 'X-ABC234', peerId: id, mode: 'democracy' }),
+        createRoom: async (mode) => ({ roomCode: 'K7PM4', peerId: id, mode }),
+        joinRoom: async () => ({ roomCode: 'K7PM4', peerId: id, hostPeerId: 'a' }),
         sendEvent: (to, msg) => outbox.push(structuredClone(msg)),
         broadcastEvent: (msg) => outbox.push(structuredClone(msg)),
       }, { get: (target, key) => (key in target ? target[key] : () => {}) });
@@ -178,7 +178,7 @@ test('comp. 4: o convidado monta o mapa que o host informa', async (t) => {
   const host = await hostRoom(page);
   startOn(host, MATCH.DEFAULT_MAP);
   const guest = page.open('b');
-  await guest._joinRoom({ name: 'b', code: 'X-ABC234' });
+  await guest._joinRoom({ name: 'b', code: 'K7PM4' });
   assertOutOfMatch(page, guest, 'sala do convidado');
   host.net.connections.set('b', {});
   host._onEventMessage('b', { type: MSG.HELLO, name: 'b' });
@@ -219,7 +219,7 @@ test('Nunca: configurações e mensagens sem World não dão erro no menu, na sa
     page.frames();
   };
   poke();
-  await game._joinRoom({ name: 'b', code: 'X-ABC234' });
+  await game._joinRoom({ name: 'b', code: 'K7PM4' });
   poke();
   game._onPeerDisconnected('a');
   poke();
@@ -243,7 +243,7 @@ test('comp. 3 e 4: o convidado vota na sala sem World e depois entra na partida'
   const page = openPage(t);
   const host = await hostRoom(page);
   const guest = page.open('b');
-  await guest._joinRoom({ name: 'b', code: 'X-ABC234' });
+  await guest._joinRoom({ name: 'b', code: 'K7PM4' });
   host.net.connections.set('b', {});
   host._onEventMessage('b', { type: MSG.HELLO, name: 'b' });
   const deliver = () => host.net.outbox.splice(0).forEach((msg) => guest._onEventMessage('a', msg));
@@ -265,7 +265,7 @@ test('comp. 3 e 4: o convidado vota na sala sem World e depois entra na partida'
 test('Nunca: um MATCH_END antes do WELCOME não quebra o convidado', async (t) => {
   const page = openPage(t);
   const guest = page.open('b');
-  await guest._joinRoom({ name: 'b', code: 'X-ABC234' });
+  await guest._joinRoom({ name: 'b', code: 'K7PM4' });
   guest._onEventMessage('a', { type: MSG.MATCH_END, rankings: [], winnerId: null, teamResult: null });
   page.frames();
   assert.ok(!guest.world);
@@ -292,7 +292,7 @@ test('comp. 6: no mapa de teste a lista abre com as regras para ligar', (t) => {
 });
 
 test('comp. 9: o convite por link abre sem World', (t) => {
-  const page = openPage(t, { search: '?room=D-ABC234' });
+  const page = openPage(t, { search: '?room=K7PM4' });
   const game = page.open();
   const overlay = page.$('#customize-overlay');
   assert.ok(isVisible(overlay) && overlay.classList.contains('is-invite'));

@@ -756,8 +756,8 @@ test('comp. 14: o lobby, o código da sala e a coluna do placar mostram o modo',
   const { elements } = createGame(t);
   assert.ok(Object.values(elements).some((e) => e.textContent === 'Pontos'), 'coluna do placar');
   const ui = fakeUi();
-  ui.ui.showLobby('D-ABC234', false, 'democracy', 5, 'zone');
-  ui.ui.showGame('D-ABC234', WEAPONS.ak47, 'democracy', false, 'zone');
+  ui.ui.showLobby('K7PM4', false, 'democracy', 5, 'zone');
+  ui.ui.showGame('K7PM4', WEAPONS.ak47, 'democracy', false, 'zone');
   assert.ok(ui.el.lobbyRoomCode.textContent.includes('Zona Móvel'));
   assert.ok(ui.el.hudRoomCode.textContent.includes('Zona Móvel'));
 });
