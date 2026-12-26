@@ -86,7 +86,7 @@
 }
 
 .brand-logo {
-  width: 408px;
+  width: 376px;
   height: auto;
   image-rendering: pixelated;
 }
@@ -714,7 +714,7 @@
   }
 
   .brand-logo {
-    width: 382.5px;
+    width: 352.5px;
   }
 
   .urna-screen {
@@ -739,7 +739,7 @@
 
 @media (max-width: 1200px) {
   .brand-logo {
-    width: 309px;
+    width: 285px;
   }
 
   .menu-identity {
@@ -800,7 +800,7 @@
   }
 
   .brand-logo {
-    width: min(100%, 408px);
+    width: min(92%, 376px);
   }
 
   .menu-identity {

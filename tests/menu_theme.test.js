@@ -1,6 +1,6 @@
 // Task 13: modo escuro do menu. Game e UI reais sobre o index.html, CSS real lido do disco e sistema falso.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -810,7 +810,7 @@ test('T-13 comp. 10: o logo escuro só troca o preto pelo claro', () => {
   assert.equal(dark.replaceAll('\r', ''), light.replaceAll('#1d1d19', '#e6e3d8').replaceAll('\r', ''));
 });
 
-test('T-13 comp. 10: aparece um logo por tema, e o leitor de tela lê Chaoscracy uma vez', async (t) => {
+test('T-13 comp. 10 e T-29 comp. 3: aparece um logo por tema, e o leitor de tela lê Caoscracia uma vez', async (t) => {
   for (const [theme, source] of [['light', './logo.svg'], ['dark', './logo-dark.svg']]) {
     await t.test(theme, () => {
       const page = styledPage(theme);
@@ -824,8 +824,32 @@ test('T-13 comp. 10: aparece um logo por tema, e o leitor de tela lê Chaoscracy
       });
       assert.equal(logos.length, 2);
       assert.deepEqual(shown.map((logo) => logo.getAttribute('src')), [source]);
-      assert.equal(shown[0].getAttribute('alt'), 'Chaoscracy');
+      assert.equal(shown[0].getAttribute('alt'), 'Caoscracia');
       assert.equal(shown[0].getAttribute('aria-hidden'), null);
     });
   }
 });
+
+// --- Nome do jogo ---
+
+const listProjectFiles = (folder) => readdirSync(new URL(`../${folder}`, import.meta.url), { recursive: true })
+  .map((path) => `${folder}/${path.replaceAll('\\', '/')}`)
+  .filter((path) => /\.\w+$/.test(path));
+
+test('T-29 comp. 1: o título da página e o do README dizem Caoscracia', () => {
+  assert.match(readIndexHtml(), /<title>Caoscracia — FPS Multiplayer P2P<\/title>/);
+  assert.equal(readProjectFile('README.md').split(/\r?\n/)[0], '# Caoscracia — FPS Multiplayer P2P Retrô');
+});
+
+test('T-29 comp. 3: os dois logos se apresentam como Caoscracia', () => {
+  for (const path of ['public/logo.svg', 'public/logo-dark.svg']) {
+    assert.equal(readProjectFile(path).match(/aria-label="([^"]*)"/)?.[1], 'Caoscracia', path);
+  }
+});
+
+test('T-29 Nunca: não sobra o nome antigo na página, no README, no guia de estilo, em src/ nem em public/', () => {
+  const files = ['index.html', 'README.md', 'docs/estilo_grafico.md', ...listProjectFiles('src'), ...listProjectFiles('public')];
+  assert.equal(files.includes('src/main.js') && files.includes('public/logo.svg'), true);
+  assert.deepEqual(files.filter((path) => /chaoscracy/i.test(readProjectFile(path))), []);
+});
+
