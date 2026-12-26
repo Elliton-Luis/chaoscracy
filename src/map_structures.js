@@ -215,6 +215,18 @@ export function makeMultiStoryHouse({
   return { obstacles, ramps };
 }
 
+// Patamar na ponta alta de uma rampa, com um pilar no canto oeste mais longe dela.
+// `rampEndZ` é a ponta alta da rampa; `farZ` é a borda oposta do patamar.
+export function makeRampLanding({ westX, eastX, rampEndZ, farZ, top, thickness, mat }) {
+  const pillar = 0.4;
+  const height = top - thickness;
+  const pillarZ = farZ + Math.sign(rampEndZ - farZ) * (pillar / 2);
+  return [
+    { x: (westX + eastX) / 2, y: top - thickness / 2, z: (rampEndZ + farZ) / 2, w: eastX - westX, h: thickness, d: Math.abs(rampEndZ - farZ), mat },
+    { x: westX + pillar / 2, y: height / 2, z: pillarZ, w: pillar, h: height, d: pillar, mat },
+  ];
+}
+
 // Galpão / Fábrica Industrial com portões largos, mezanino interno, rampa e chaminés no teto (zero sobreposição!)
 export function makeIndustrialBuilding({
   x,
@@ -258,7 +270,7 @@ export function makeIndustrialBuilding({
   );
 
   // Rampa de acesso ao mezanino (paralela ao eixo Z, lado Oeste do mezanino)
-  ramps.push({
+  const ramp = {
     minX: mezX - mezW / 2 - 2.0,
     maxX: mezX - mezW / 2 - 0.1,
     minZ: z + 0.4,
@@ -267,7 +279,12 @@ export function makeIndustrialBuilding({
     yHigh: mezY,
     dir: '-z',
     mat: floorMat,
-  });
+  };
+  ramps.push(ramp);
+  obstacles.push(...makeRampLanding({
+    westX: ramp.minX, eastX: mezX - mezW / 2, rampEndZ: ramp.minZ, farZ: ramp.minZ - 2.2,
+    top: mezY, thickness: mezH, mat: trimMat,
+  }));
 
   // Telhado industrial + 2 chaminés escalonadas + parapeitos (estritamente acima das paredes)
   const roofH = 0.4;

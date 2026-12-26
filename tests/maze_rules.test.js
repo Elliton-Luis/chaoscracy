@@ -198,10 +198,11 @@ test('comp. 24: andando e pulando contra o muro, ninguém chega ao topo', () => 
 // ---- Nunca ----
 
 // Gravado com o código do HEAD (2c2063e): 40 sorteios com semente 11, metade com rivais, zonas e furacão.
+// Os spawns de pyramid_oasis são de depois da task 46: um sorteio cai num pilar novo.
 const BEFORE = {
   arena_01: { spawns: 'dd6cb79920854d5b', zones: 'b486eca29785e80f', hurricane: '9341d9fc310b7a1a' },
   pyramid_ruins: { spawns: '5bbc2de8a423c2e4', zones: '7729ace4ba980e15', hurricane: 'e675d799d88a7bf9' },
-  pyramid_oasis: { spawns: 'bb96198bac6123db', zones: 'd5090841baeeff81', hurricane: '7fbee74a9ab1691a' },
+  pyramid_oasis: { spawns: '0611b0d696cc0e57', zones: 'd5090841baeeff81', hurricane: '7fbee74a9ab1691a' },
   canyon_fortress: { spawns: '07769f8c600df896', zones: 'ccbfc6e56c0a1083', hurricane: '600a875a3afdb3d8' },
   forest_camp: { spawns: '547f5a2b62e7b34a', zones: '4d555c6f8bc337a4', hurricane: '965f57814643d858' },
   desert_town: { spawns: '6ce9023d40887a4e', zones: '834463f0e5bd283c', hurricane: 'e2a9eb981d5c78ae' },

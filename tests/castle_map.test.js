@@ -27,12 +27,12 @@ const wallDepths = (at) => range(16, 29, 0.25).filter((r) => {
   return solidAt(x, 6.9, z);
 });
 
-test('medida: a arena_01 sem os murinhos dá mediana 13,2 m e 18% acima de 30 m', () => {
+test('medida: a arena_01 sem os murinhos dá mediana 13,1 m e 18% acima de 30 m', () => {
   const arena = MAPS.arena_01;
   const nearSite = (o) => (arena.coupSites ?? []).some((s) => o.y - o.h / 2 < 1.9 && o.y + o.h / 2 > 0.05 &&
     Math.hypot(Math.abs(o.x - s.x) + o.w / 2, Math.abs(o.z - s.z) + o.d / 2) <= 3.5);
   const { median, farShare } = measureSightlines({ ...arena, obstacles: arena.obstacles.filter((o) => !nearSite(o)) });
-  assert.deepEqual([median.toFixed(1), Math.round(farShare * 100)], ['13.2', 18]);
+  assert.deepEqual([median.toFixed(1), Math.round(farShare * 100)], ['13.1', 18]);
 });
 
 test('comp. 1: o mapa mantém id, nome e tamanho e muda o summary', () => {

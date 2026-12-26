@@ -611,15 +611,16 @@ test('Nunca: nenhuma luz dinâmica além das três do perfil', () => {
   assert.equal(lights, 3);
 });
 
-// Retrato tirado antes da task. Os dois mapas do céu mudam na task 41 e ficam fora.
+// Retrato tirado antes da task; arena_01, pyramid_oasis e cargo_dock são de depois da task 46.
+// Os dois mapas do céu mudam na task 41 e ficam fora.
 const OTHERS = {
-  arena_01: 'f2ee16e949f51198be58ef584ceb169ddd5dbff525919a8a16018992a1c80387',
+  arena_01: 'd29f90d7fb41d49824303e119b811621cc788d6d6a62cc1689747978299c3343',
   pyramid_ruins: '87e8b94a822e9cadbe94b28b76d09b66b4b1f842ac62c95c75288be02b187051',
-  pyramid_oasis: '0b00f49a3ef74c362a31f24cbf331514a9c983ed7548e4563346f81f271cb80e',
+  pyramid_oasis: 'ca0ed7a6c35ea7b640aebf872c236e135a970537a8b380574cf0d59149b69f32',
   canyon_fortress: 'c403bd04cf6f04aea7aae9a57aa982710202701dbbfa0e58029ce0f99a6abdda',
   forest_camp: '24a2fad19bcca9d989021d5e0afb32e10ad0ef47b7fc4f12d1fe799d60ba8311',
   desert_town: '85c335dc79d94b4df25775635489915965e76cefb40ba174b9a24451b257eaad',
-  cargo_dock: '932bf187a728950c88039d0c393ccc0266f2bac69417e31073e72d9c33a28b56',
+  cargo_dock: '1509c958e74bc8ed57c69dee294c485b2f075f6772f6f8fb890d11d87b380447',
   snow_fort: '620b73c1b72914e76c7a3669cf11ac4b7524053e08ce6aee736ad845ae944840',
   ice_rink: '844983d2db425465ccfbf122da3b4aff4e2b6fcf25ddd2c57831223bfc0fad4a',
 };

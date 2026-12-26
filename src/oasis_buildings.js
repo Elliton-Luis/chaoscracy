@@ -1,5 +1,5 @@
 // Peças do Templo das Pirâmides: lago com pontes e rampas, templo ao sul, casas de barro e mercado.
-import { makeDoorWall } from './map_structures.js';
+import { makeDoorWall, makeRampLanding } from './map_structures.js';
 import { makeBlock, makeRuinWall } from './pyramid_parts.js';
 
 const LAKE = { inner: 2, outer: 9, halfDepth: 6, floorY: -2.2, surfaceY: -0.5 };
@@ -93,11 +93,15 @@ export function makeMudHouse({ x, z, w = 11, d = 10 }) {
     makeBlock(x, roofTop, z + d / 2 - 0.2, w * 0.6, 1, 0.36, 'brick'),
     makeBlock(x + w / 2 - 0.2, roofTop, z, 0.36, 1, d * 0.5, 'brick'),
   ];
-  const ramps = [{
-    minX: west - 2.3, maxX: west - 0.1, minZ: z - d / 2 - 2, maxZ: z + d / 2 - 1,
+  const ramp = {
+    minX: west - 2.3, maxX: west - 0.1, minZ: z - d / 2 - 4, maxZ: z + d / 2 - 3,
     yLow: 0, yHigh: roofTop, dir: '+z', mat: 'brick',
-  }];
-  return { obstacles, ramps };
+  };
+  obstacles.push(...makeRampLanding({
+    westX: ramp.minX, eastX: west, rampEndZ: ramp.maxZ, farZ: z + d / 2,
+    top: roofTop, thickness: 0.36, mat: 'wood',
+  }));
+  return { obstacles, ramps: [ramp] };
 }
 
 // Banca: quatro postes, toldo verde e balcão do lado -z.
