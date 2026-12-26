@@ -46,7 +46,7 @@ export const RAIL_BLOCKERS = [
 const climb = (minX, minZ, maxZ, dir) => makeRamp(minX, minX + 2.6, 0, HIGH_FLOOR, minZ, maxZ, dir, 'rust');
 
 export const CLIMBS = [
-  climb(-44.4, -52, -36, '+z'), climb(41.8, -52, -36, '+z'),
+  climb(-42.9, -52, -36, '+z'), climb(41.8, -52, -36, '+z'),
   climb(-19.3, -52, -32.8, '+z'), climb(16.7, -52, -32.8, '+z'),
   climb(-20, 48.5, 61.5, '-z'), climb(16.7, 48.5, 61.5, '-z'),
   climb(-64, 39.2, 52.2, '-z'), climb(61.4, 39.2, 52.2, '-z'),

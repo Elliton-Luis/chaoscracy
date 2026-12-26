@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MAPS, PLAYER } from '../src/config.js';
 import { addFlagTower } from '../src/flag_mode.js';
-import { buildCollidersFromMap, getRampHeightAt, stepPlayerPhysics } from '../src/physics.js';
+import { buildCollidersFromMap, getRampHeightAt } from '../src/physics.js';
 import { findEndGap } from '../src/ramp_supports.js';
 import { findZoneSpots } from '../src/zone_spots.js';
-import { overlap, toBox } from './map_sightlines.js';
+import { bodyAt, overlap, toBox, walkTo } from './map_sightlines.js';
 
-const DT = 1 / 60;
 const rect = (minX, maxX, minY, maxY, minZ, maxZ) => ({ minX, maxX, minY, maxY, minZ, maxZ });
 const centerX = (r) => (r.minX + r.maxX) / 2;
 const centerZ = (r) => (r.minZ + r.maxZ) / 2;
@@ -39,31 +38,10 @@ const WAREHOUSES = [
   warehouse('sky_foundry', -52, -50, 14.5, 12),
   warehouse('sky_foundry', 52, 50, 14.5, 12),
 ];
-// Já antes da task 46, uma rampa da Fundição fecha a porta leste deste galpão.
-WAREHOUSES[2].doors.pop();
 const SITES = [...WAREHOUSES, mudHouse(-37, -11), mudHouse(-37, 15)];
 
 const isSameBox = (a, b) => ['minX', 'maxX', 'minY', 'maxY', 'minZ', 'maxZ'].every((k) => Math.abs(a[k] - b[k]) < 0.02);
 const show = (p) => `x=${p.x.toFixed(2)} y=${p.y.toFixed(2)} z=${p.z.toFixed(2)}`;
-const bodyAt = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true });
-
-// Anda até `to` (só x e z), sem pular; solta a tecla ao chegar e deixa o corpo parar.
-function walkTo(mapId, body, to) {
-  const map = MAPS[mapId];
-  const colliders = buildCollidersFromMap(map);
-  const options = { arenaHalfSize: map.size / 2, groundHoles: map.groundHoles };
-  const trail = [];
-  const step = (moveX, moveZ) => {
-    stepPlayerPhysics(body, { moveX, moveZ, jump: false, sprint: false, crouch: false }, colliders, DT, PLAYER, map.ramps, options);
-    trail.push({ x: body.x, y: body.y, z: body.z });
-  };
-  for (let i = 0; i < 600 && Math.hypot(to.x - body.x, to.z - body.z) > 0.35; i++) {
-    const length = Math.hypot(to.x - body.x, to.z - body.z);
-    step((to.x - body.x) / length, -(to.z - body.z) / length);
-  }
-  for (let i = 0; i < 40; i++) step(0, 0);
-  return trail;
-}
 
 function rampPath(site) {
   const stop = { x: centerX(site.ramp), z: centerZ(site.landing) };

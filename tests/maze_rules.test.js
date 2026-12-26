@@ -199,6 +199,7 @@ test('comp. 24: andando e pulando contra o muro, ninguém chega ao topo', () => 
 
 // Gravado com o código do HEAD (2c2063e): 40 sorteios com semente 11, metade com rivais, zonas e furacão.
 // Os spawns de pyramid_oasis são de depois da task 46: um sorteio cai num pilar novo.
+// Os de sky_foundry são de depois da task 47: um sorteio aceita o ponto que a rampa movida liberou.
 const BEFORE = {
   arena_01: { spawns: 'dd6cb79920854d5b', zones: 'b486eca29785e80f', hurricane: '9341d9fc310b7a1a' },
   pyramid_ruins: { spawns: '5bbc2de8a423c2e4', zones: '7729ace4ba980e15', hurricane: 'e675d799d88a7bf9' },
@@ -209,7 +210,7 @@ const BEFORE = {
   cargo_dock: { spawns: '58a908e893238adc', zones: 'ee9c0fdc7ede5676', hurricane: '0f397b3e4f3c027b' },
   snow_fort: { spawns: '84dbcfe72caf0403', zones: '10dc7782b040d328', hurricane: 'c525a5fa588f0dfb' },
   ice_rink: { spawns: 'ac8e5c100ca1c2f0', zones: 'd6a5492e76dfd06b', hurricane: '82ff1b664798b67c' },
-  sky_foundry: { spawns: '0f4183e7ee835279', zones: '3df6065cf2d50c8c', hurricane: 'b452708c7249f664' },
+  sky_foundry: { spawns: 'ec2a889b74f4e072', zones: '3df6065cf2d50c8c', hurricane: 'b452708c7249f664' },
   sky_citadel: { spawns: 'bca39210c1cb8083', zones: 'cd5f35288c02cb60', hurricane: 'b452708c7249f664' },
 };
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);

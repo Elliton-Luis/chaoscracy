@@ -1,6 +1,6 @@
 // Medida de abertura dos mapas (contrato 33) e busca a pé, comuns aos testes de mapa.
-import { PLAYER } from '../src/config.js';
-import { buildCollidersFromMap, getRampHeightAt } from '../src/physics.js';
+import { MAPS, PLAYER } from '../src/config.js';
+import { buildCollidersFromMap, getRampHeightAt, stepPlayerPhysics } from '../src/physics.js';
 
 const SAMPLE_SPACING = 4;
 const SAMPLE_OFFSET = 3;
@@ -339,4 +339,24 @@ export function chaseWithHunter(hunter, map, colliders, target, seconds = 60) {
     if (caught) return { reached: true, times };
   }
   return { reached: false, times };
+}
+
+export const bodyAt = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true });
+
+// Anda até `to` (só x e z), sem pular; solta a tecla ao chegar e deixa o corpo parar.
+export function walkTo(mapId, body, to) {
+  const map = MAPS[mapId];
+  const colliders = buildCollidersFromMap(map);
+  const options = { arenaHalfSize: map.size / 2, groundHoles: map.groundHoles };
+  const trail = [];
+  const step = (moveX, moveZ) => {
+    stepPlayerPhysics(body, { moveX, moveZ, jump: false, sprint: false, crouch: false }, colliders, 1 / 60, PLAYER, map.ramps, options);
+    trail.push({ x: body.x, y: body.y, z: body.z });
+  };
+  for (let i = 0; i < 600 && Math.hypot(to.x - body.x, to.z - body.z) > 0.35; i++) {
+    const length = Math.hypot(to.x - body.x, to.z - body.z);
+    step((to.x - body.x) / length, -(to.z - body.z) / length);
+  }
+  for (let i = 0; i < 40; i++) step(0, 0);
+  return trail;
 }
