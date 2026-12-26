@@ -12,7 +12,7 @@ import { distanceToBox, rayDistance } from './map_sightlines.js';
 const coverModule = await import('../src/coup_cover.js').catch((error) => ({ loadError: error }));
 
 const OWN_SITES = ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress',
-  'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink'];
+  'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', 'sky_foundry', 'sky_citadel'];
 const SECTION_RADIUS = 3.5;
 
 const sitesOf = (map) => {
@@ -25,7 +25,7 @@ const isInside = (o, site) => [-1, 1].every((sx) => [-1, 1].every((sz) =>
   Math.hypot(o.x + (sx * o.w) / 2 - site.x, o.z + (sz * o.d) / 2 - site.z) <= SECTION_RADIUS + 1e-6));
 // Murinho: bloco sobre o chão, inteiro dentro do raio da Seção.
 const coverOf = (map, site) => map.obstacles.filter((o) =>
-  !o.noCollision && o.y + o.h / 2 > 0.05 && o.y - o.h / 2 < 1.9 && isInside(o, site));
+  !o.noCollision && o.y + o.h / 2 > site.y + 0.05 && o.y - o.h / 2 < site.y + 1.9 && isInside(o, site));
 const allCover = (map) => new Set(sitesOf(map).flatMap((site) => coverOf(map, site)));
 
 const eachSection = async (t, check) => {
@@ -35,11 +35,14 @@ const eachSection = async (t, check) => {
   }
 };
 
+// Mapas com Seção fora do chão: alturas das duas Seções.
+const SITE_HEIGHTS = {};
+
 test('comp. 1: todo mapa tem duas Seções no chão, a 30 m ou mais', async (t) => {
   for (const id of PLAYABLE_MAP_IDS) {
     await t.test(id, () => {
       const [a, b] = sitesOf(MAPS[id]);
-      assert.deepEqual([a.y, b.y], [0, 0]);
+      assert.deepEqual([a.y, b.y].sort((x, y) => x - y), SITE_HEIGHTS[id] ?? [0, 0]);
       assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 30);
     });
   }
@@ -54,8 +57,8 @@ test('comp. 2: cada Seção tem de 3 a 5 blocos, inteiros no raio e com o centro
 
 test('comp. 3: o murinho tem de 1,0 a 1,2 m e no máximo um bloco chega a 1,9 m', async (t) => {
   await eachSection(t, (map, site, cover, where) => {
-    const tops = cover.map((o) => o.y + o.h / 2);
-    assert.ok(cover.every((o) => Math.abs(o.y - o.h / 2) < 0.01), `${where}: bloco fora do chão`);
+    const tops = cover.map((o) => o.y + o.h / 2 - site.y);
+    assert.ok(cover.every((o) => Math.abs(o.y - o.h / 2 - site.y) < 0.01), `${where}: bloco fora do chão`);
     assert.ok(tops.every((top) => top >= 1 - 1e-6 && top <= 1.9 + 1e-6), `${where}: alturas ${tops}`);
     assert.ok(tops.filter((top) => top > 1.2 + 1e-6).length <= 1, `${where}: alturas ${tops}`);
   });
@@ -63,7 +66,7 @@ test('comp. 3: o murinho tem de 1,0 a 1,2 m e no máximo um bloco chega a 1,9 m'
 
 test('comp. 4: o murinho cobre de 40% a 65% da volta e fica dos dois lados de onde os times vêm', async (t) => {
   await eachSection(t, (map, site, cover, where) => {
-    const boxes = cover.map(toBox).filter((box) => box.minY <= 0.8 && box.maxY >= 0.8);
+    const boxes = cover.map(toBox).filter((box) => box.minY <= site.y + 0.8 && box.maxY >= site.y + 0.8);
     let hits = 0;
     for (let deg = 0; deg < 360; deg++) {
       const angle = (deg * Math.PI) / 180;
@@ -91,9 +94,9 @@ function countPassages(boxes, site) {
 
 test('comp. 5: o ponto fica livre em 1,2 m e sobram duas passagens de 1,2 m', async (t) => {
   await eachSection(t, (map, site, cover, where) => {
-    const boxes = buildCollidersFromMap(map).filter((box) => box.minY < PLAYER.HEIGHT && box.maxY > 0.05);
+    const boxes = buildCollidersFromMap(map).filter((box) => box.minY < site.y + PLAYER.HEIGHT && box.maxY > site.y + 0.05);
     assert.ok(boxes.every((box) => distanceToBox(box, site.x, site.z) >= 1.2 - 1e-6), `${where}: ponto apertado`);
-    const passages = countPassages(boxes.filter((box) => box.maxY > 0.42 && distanceToBox(box, site.x, site.z) < 5), site);
+    const passages = countPassages(boxes.filter((box) => box.maxY > site.y + 0.42 && distanceToBox(box, site.x, site.z) < 5), site);
     assert.ok(passages >= 2, `${where}: ${passages} passagens`);
   });
 });
@@ -124,7 +127,7 @@ test('Nunca: o murinho não encosta em obstáculo, rampa, buraco, árvore ou nas
       ...(map.ramps ?? []).map((r) => ({ ...r, minY: r.yLow, maxY: r.yHigh })),
       ...(map.groundHoles ?? []), ...(map.waterZones ?? []).map((zone) => ({ ...zone, minY: undefined })),
       ...buildCollidersFromMap({ ...map, obstacles: [] }).slice(4),
-      ...map.spawns.map((p) => ({ minX: p.x, maxX: p.x, minZ: p.z, maxZ: p.z })),
+      ...map.spawns.map((p) => ({ minX: p.x, maxX: p.x, minZ: p.z, maxZ: p.z, minY: p.y, maxY: p.y + PLAYER.HEIGHT })),
     ];
     const touching = cover.flatMap((o) => {
       const a = toBox(o);

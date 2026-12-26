@@ -1,6 +1,8 @@
 // Estruturas arquitetônicas avançadas (túneis subterrâneos, torres altas com parkour puro,
 // casas de vários andares com cômodos só com portas, pilares, caixas empilhadas e pirâmides)
 // construídas sem sobreposição de geometria (zero Z-fighting).
+import { addCitadelStructures } from './citadel_map.js';
+import { buildFoundry } from './foundry_map.js';
 
 export function makeUndergroundTunnel({
   x = 0,
@@ -808,7 +810,7 @@ export function enhanceSkyMaps(maps) {
       ...makeStackedCrates({ x: 24, z: 56, mat: 'wood', altMat: 'crate', variant: 1 }),
       ...makeStackedCrates({ x: -34, z: -56, mat: 'crate', altMat: 'rust', variant: 1 }),
     );
-    m.summary = '144×144 · Complexo de fundição, silos, muralha sul, túnel e torres 24m';
+    buildFoundry(m);
   }
 
   if (maps.sky_citadel) {
@@ -832,7 +834,7 @@ export function enhanceSkyMaps(maps) {
       ...makeStackedCrates({ x: 24, z: 56, mat: 'wood', altMat: 'crate', variant: 1 }),
       ...makeStackedCrates({ x: 34, z: -56, mat: 'wood', altMat: 'crate', variant: 1 }),
     );
-    m.summary = '144×144 · Fortaleza, muralha sul, colunatas, catacumbas e torres 24m';
+    addCitadelStructures(m);
   }
 }
 

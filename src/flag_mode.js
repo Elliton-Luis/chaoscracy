@@ -2,7 +2,29 @@ export const FLAG_RETURN_MS = 10_000;
 
 export { normalizeMatchObjective, rankMatchPlayers } from './match_objectives.js';
 
-export function addFlagTower(map) {
+const HEIGHT = 4.7;
+// Folga acima do topo para o corpo de quem segura a bandeira.
+const HEADROOM = 1.8;
+const TOUCH = 0.05;
+
+// Com `flagSpot`, só atrapalha o que ocupa a faixa de altura da torre; sem ele, qualquer altura conta.
+function isObstructed(map, x, z, floor) {
+  const minX = x - 2.8, maxX = x + 2.8, minZ = z - 10.5, maxZ = z + 13;
+  const overlaps = (ax, az, bx, bz) => ax < maxX && bx > minX && az < maxZ && bz > minZ;
+  const inBand = (bottom, top) => floor === null || (top > floor + TOUCH && bottom < floor + HEIGHT + HEADROOM);
+  return (map.obstacles ?? []).some((o) => !o.noCollision && inBand(o.y - o.h / 2, o.y + o.h / 2) &&
+      overlaps(o.x - o.w / 2, o.z - o.d / 2, o.x + o.w / 2, o.z + o.d / 2)) ||
+    (map.ramps ?? []).some((r) => inBand(r.yLow, r.yHigh) && overlaps(r.minX, r.minZ, r.maxX, r.maxZ)) ||
+    (map.groundHoles ?? []).some((h) => (floor ?? 0) <= TOUCH && overlaps(h.minX, h.minZ, h.maxX, h.maxZ)) ||
+    (map.trees ?? []).some((t) => inBand(0, 4.5 * (t.scale ?? 1)) && overlaps(t.x - 1, t.z - 1, t.x + 1, t.z + 1)) ||
+    (map.spawns ?? []).some((p) => inBand(p.y ?? 0, (p.y ?? 0) + HEADROOM) &&
+      overlaps(p.x - 1, p.z - 1, p.x + 1, p.z + 1));
+}
+
+// O ponto do mapa, se estiver livre; senão, o lugar livre no chão mais perto do centro.
+function findTowerPlace(map) {
+  const spot = map.flagSpot;
+  if (spot && !isObstructed(map, spot.x, spot.z, spot.y ?? 0)) return { x: spot.x, z: spot.z, floor: spot.y ?? 0 };
   const half = map.size / 2;
   const candidates = [];
   for (let x = -half + 5; x <= half - 5; x += 1.5) {
@@ -10,26 +32,21 @@ export function addFlagTower(map) {
   }
   candidates.unshift({ x: 0, z: 0 });
   candidates.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-  const obstructed = (x, z) => {
-    const minX = x - 2.8, maxX = x + 2.8, minZ = z - 10.5, maxZ = z + 13;
-    const overlaps = (ax, az, bx, bz) => ax < maxX && bx > minX && az < maxZ && bz > minZ;
-    return (map.obstacles ?? []).some((o) => !o.noCollision && overlaps(o.x - o.w / 2, o.z - o.d / 2, o.x + o.w / 2, o.z + o.d / 2)) ||
-      (map.ramps ?? []).some((r) => overlaps(r.minX, r.minZ, r.maxX, r.maxZ)) ||
-      (map.groundHoles ?? []).some((h) => overlaps(h.minX, h.minZ, h.maxX, h.maxZ)) ||
-      (map.trees ?? []).some((t) => overlaps(t.x - 1, t.z - 1, t.x + 1, t.z + 1)) ||
-      (map.spawns ?? []).some((p) => overlaps(p.x - 1, p.z - 1, p.x + 1, p.z + 1));
-  };
-  const { x, z } = candidates.find((p) => !obstructed(p.x, p.z)) ?? { x: 0, z: 0 };
-  const height = 4.7;
-  const pad = (dz, top, size) => ({ x, z: z + dz, w: size, d: size, h: 0.6, y: top - 0.3, mat: 'rust' });
+  const { x, z } = candidates.find((p) => !isObstructed(map, p.x, p.z, null)) ?? { x: 0, z: 0 };
+  return { x, z, floor: 0 };
+}
+
+export function addFlagTower(map) {
+  const { x, z, floor } = findTowerPlace(map);
+  const pad = (dz, top, size) => ({ x, z: z + dz, w: size, d: size, h: 0.6, y: floor + top - 0.3, mat: 'rust' });
   return {
     ...map,
-    flagTower: { x, y: height, z },
+    flagTower: { x, y: floor + HEIGHT, z },
     obstacles: [...map.obstacles,
-      { x, y: height / 2, z, w: 4, h: height, d: 4, mat: 'concrete' },
+      { x, y: floor + HEIGHT / 2, z, w: 4, h: HEIGHT, d: 4, mat: 'concrete' },
       pad(11.3, 1.05, 2.3), pad(7.7, 2.2, 2.35), pad(4.25, 3.45, 2.35)],
     ramps: [...(map.ramps ?? []), { minX: x - 1.08, maxX: x + 1.08, minZ: z - 10, maxZ: z - 2,
-      yLow: 0, yHigh: height, dir: '+z', mat: 'rust' }],
+      yLow: floor, yHigh: floor + HEIGHT, dir: '+z', mat: 'rust' }],
   };
 }
 

@@ -366,8 +366,12 @@ test('T-40 comp. 4: o mapa de teste respeita 200 draw calls e 20.000 triângulos
   assert.ok(triangles <= 20_000, `triângulos ${triangles}`);
 });
 
-test('T-40 comp. 6: nenhum mapa jogável usa a pintura do mapa de teste', () => {
+test('T-40 comp. 6: nenhum mapa jogável usa uma cor de pintura do mapa de teste', () => {
+  const paintsOf = (map) => [...map.obstacles, ...(map.ramps ?? [])].map((piece) => piece.paint)
+    .filter((paint) => paint !== undefined);
+  const rangeColors = new Set(paintsOf(MAPS.shooting_range));
+  assert.ok(rangeColors.size > 0, 'o mapa de teste não tem pintura');
   for (const id of PLAYABLE_MAP_IDS) {
-    assert.ok(MAPS[id].obstacles.every((block) => block.paint === undefined), id);
+    assert.deepEqual(paintsOf(MAPS[id]).filter((paint) => rangeColors.has(paint)), [], id);
   }
 });

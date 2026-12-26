@@ -1353,6 +1353,36 @@ export function createWeaponSpriteDataURL() {
   return '';
 }
 
+// Alto-forno aceso entre as chaminés, com a passarela atravessada.
+function drawFoundryPreview(ctx, w) {
+  const fill = (color, rects) => {
+    ctx.fillStyle = color;
+    for (const rect of rects) ctx.fillRect(...rect);
+  };
+  fill('#83afd1', [[0, 0, w, 80]]);
+  fill('#6b5a4e', [[0, 62, w, 18]]);
+  fill('#8a4a32', [[18, 8, 10, 56], [134, 16, 10, 48], [58, 22, 36, 42]]);
+  fill('#c06020', [[55, 18, 42, 5], [64, 10, 24, 8], [16, 6, 14, 4], [132, 14, 14, 4], [4, 42, 152, 4]]);
+  fill('#334155', [[4, 36, 152, 1], [20, 46, 3, 18], [46, 46, 3, 18], [110, 46, 3, 18], [138, 46, 3, 18], [100, 50, 26, 14]]);
+  fill('#ffb347', [[68, 52, 16, 12]]);
+}
+
+// Catedral de pedra com duas pontes em arco no alto.
+function drawCitadelPreview(ctx, w, h) {
+  const fill = (color, rects) => {
+    ctx.fillStyle = color;
+    for (const rect of rects) ctx.fillRect(...rect);
+  };
+  fill('#bea3ce', [[0, 0, w, h]]);
+  fill('#6b6478', [[0, 62, w, 18]]);
+  fill('#4f4a5c', [[62, 26, 36, 38], [58, 14, 10, 50], [92, 14, 10, 50]]);
+  fill('#8a4a3c', [[62, 20, 36, 6], [60, 6, 6, 8], [94, 6, 6, 8]]);
+  fill('#e8d9a8', [[76, 32, 8, 14], [75, 52, 10, 12]]);
+  // Pontes com pilares e ameias
+  fill('#9a96a4', [[0, 40, 58, 5], [102, 40, 58, 5], [8, 45, 6, 19], [34, 45, 6, 19], [120, 45, 6, 19], [146, 45, 6, 19]]);
+  fill('#9a96a4', [2, 18, 34, 50, 106, 122, 138, 154].map((x) => [x, 36, 5, 4]));
+}
+
 // ---- Miniaturas procedurais de Mapas (160x80) para os Menus ----
 const _mapPreviewCache = new Map();
 
@@ -1589,18 +1619,10 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(79, 12, 2, 16);
     ctx.fillStyle = '#4d7c0f';
     ctx.fillRect(68, 28, 24, 12);
-  } else if (mapId === 'sky_foundry' || mapId === 'sky_citadel') {
-    ctx.fillStyle = mapId === 'sky_foundry' ? '#83afd1' : '#bea3ce';
-    ctx.fillRect(0, 0, w, 80);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(19, 16, 20, 48);
-    ctx.fillRect(121, 12, 20, 52);
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(12, 23, 34, 5);
-    ctx.fillRect(114, 19, 34, 5);
-    ctx.fillRect(50, 35, 60, 7);
-    ctx.fillStyle = '#f1f5f9';
-    for (let i = 0; i < 5; i++) ctx.fillRect(25 + i * 7, 63 - i * 5, 5, 2);
+  } else if (mapId === 'sky_citadel') {
+    drawCitadelPreview(ctx, w, h);
+  } else if (mapId === 'sky_foundry') {
+    drawFoundryPreview(ctx, w);
   } else if (mapId === 'ice_rink') {
     const grad = ctx.createLinearGradient(0, 0, 0, 50);
     grad.addColorStop(0, '#78bce8');
