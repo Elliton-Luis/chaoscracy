@@ -12,7 +12,7 @@ import { RELOAD_PROFILES, createReloadVisual, reloadPose, updateReloadVisual } f
 import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_IDS, getChaosEffects } from '../src/rule_vote.js';
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { PracticeBot } from '../src/practice_bot.js';
-import { PRACTICE_COURSES, PracticeChallenges, practiceCourseObstacles } from '../src/practice_challenges.js';
+import { PRACTICE_COURSES, PRACTICE_VOID, PracticeChallenges, practiceCourseObstacles } from '../src/practice_challenges.js';
 import { batchStaticMeshes, DenseInstances, SpatialMeshGrid } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
 import { findBlockedRampFronts, findRampProximityOverlaps, makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
@@ -167,35 +167,37 @@ test('as rampas das torres dos novos mapas chegam aos três andares', () => {
   }
 });
 
-test('as espirais avançam para além da arena com lajes cada vez menores e mais finas', () => {
+test('são três percursos de 12 a 20 saltos, com um bloco no mapa para cada laje', () => {
   const obstacles = practiceCourseObstacles();
+  assert.equal(PRACTICE_COURSES.length, 3);
   let offset = 0;
-  for (const { pads, checkpoints } of PRACTICE_COURSES) {
-    assert.equal(pads.length, 200);
-    assert.ok(Math.abs(pads.at(-1)[0]) > 100);
-    assert.ok(pads.at(-1)[1] > 150);
-    assert.ok(checkpoints.includes(190));
-    for (let i = 1; i < pads.length; i++) {
-      assert.ok(pads[i][1] > pads[i - 1][1]);
-      assert.ok(pads[i][3] < pads[i - 1][3]);
-      if (i > 1) assert.ok(obstacles[offset + i].h < obstacles[offset + i - 1].h);
-      if (i > 13) assert.ok(Math.hypot(pads[i][0] - pads[i - 1][0], pads[i][2] - pads[i - 1][2]) > 5.5);
+  for (const { id, pads, checkpoints } of PRACTICE_COURSES) {
+    assert.ok(pads.length >= 13 && pads.length <= 21, `${id}: ${pads.length - 1} saltos`);
+    assert.ok(checkpoints.some((index) => index > 0), id);
+    assert.ok(checkpoints.every((index) => index < pads.length - 1), id);
+    for (const [i, [x, top, z, size]] of pads.entries()) {
+      const block = obstacles[offset + i];
+      assert.deepEqual([block.x, block.z, block.w, block.d], [x, z, size, size], `${id} · laje ${i}`);
+      assert.ok(Math.abs(block.y + block.h / 2 - top) < 1e-9, `${id} · laje ${i}`);
     }
-    assert.ok(checkpoints.at(-1) < pads.length - 1);
     offset += pads.length;
   }
+  assert.equal(obstacles.length, offset);
 });
 
 test('o vazio deixa o jogador cair e retomar do último checkpoint ativado', () => {
-  const player = { x: 18, y: 0.05, z: 0, yaw: 0, vx: 0, vy: -4, vz: 0, grounded: false };
+  const [hole] = PRACTICE_VOID;
+  const player = { x: (hole.minX + hole.maxX) / 2, y: 0.05, z: (hole.minZ + hole.maxZ) / 2,
+    yaw: 0, vx: 0, vy: -4, vz: 0, grounded: false };
   stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER, [], { groundHoles: MAPS.shooting_range.groundHoles });
   assert.ok(!player.grounded && player.y < 0);
   const progress = new PracticeChallenges();
-  const { pads } = PRACTICE_COURSES[0];
-  for (const [x, y, z] of pads.slice(0, 6)) progress.step({ x, y, z, grounded: true, alive: true }, 'knife');
+  const { pads, checkpoints } = PRACTICE_COURSES[0];
+  const saved = checkpoints[1];
+  for (const [x, y, z] of pads.slice(0, saved + 3)) progress.step({ x, y, z, grounded: true, alive: true }, 'knife');
   const recovered = progress.retryFromCheckpoint();
-  assert.deepEqual([recovered.x, recovered.y, recovered.z], pads[3].slice(0, 3));
-  assert.equal(progress.checkpoints, 4);
+  assert.deepEqual([recovered.x, recovered.y, recovered.z], pads[saved].slice(0, 3));
+  assert.equal(progress.checkpoints, saved + 1);
 });
 
 test('remover um efeito intermediário preserva os efeitos visíveis e suas cores', () => {

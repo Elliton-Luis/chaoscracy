@@ -1,32 +1,50 @@
+// Vazio sob os percursos; as três largadas (z = 20,5) ficam em chão firme.
+// Os dois recortes até z = 16 apanham quem salta para trás das primeiras lajes.
 export const PRACTICE_VOID = [
-  { minX: 14.5, maxX: 22, minZ: -21.5, maxZ: 15.8 },
-  { minX: -22, maxX: -14.5, minZ: -21.5, maxZ: 15.8 },
+  { minX: -50, maxX: 50, minZ: 22, maxZ: 50 },
+  { minX: -6.5, maxX: 0.5, minZ: 16, maxZ: 22 },
+  { minX: 22.6, maxX: 26.5, minZ: 16, maxZ: 22 },
 ];
 
-const EAST_PADS = [
-  [17, 0.24, 19, 3.1], [19.5, 0.9, 13.6, 2.8], [16.4, 1.55, 8.7, 2.7],
-  [20, 2.2, 4, 2.6], [16, 2.85, 0.1, 2.5], [19.7, 3.5, -4.55, 2.4],
-  [16.35, 4.15, -9.3, 2.3], [19.8, 4.8, -14, 2.2],
-  [24, 5.6, -14, 2.1], [29, 6.4, -14, 2.08], [34, 7.2, -14, 2.06],
-  [39, 8, -14, 2.04], [44, 8.8, -14, 2.02],
-  ...Array.from({ length: 187 }, (_, n) => {
-    const angle = n * Math.PI / 3;
-    return [49 + n * 0.65 + 6.2 * (Math.cos(angle) - 1), 9.6 + n * 0.8,
-      -14 + 6.2 * Math.sin(angle), 2 - n * 0.95 / 186];
-  }),
+// Cada laje é [x, topo, z, lado]. Cada percurso ocupa a sua faixa de x.
+// Passeio em S: lajes largas, sobe e desce, trave longa e deque com arco.
+const HARBOR_PADS = [
+  [-16, 0.24, 20.5, 2.8], [-16, 0.45, 26, 2.6], [-19, 0.65, 31, 2.6], [-23.5, 0.85, 32, 3.2],
+  [-28.5, 1.05, 31.5, 2.4], [-33, 0.85, 33, 2.4], [-34, 0.65, 38, 3.4], [-26, 0.65, 38, 2.2],
+  [-21.5, 0.9, 37, 2.2], [-17, 1.15, 39, 2.6], [-15.5, 0.9, 43.5, 3.4], [-19.5, 0.7, 46.5, 2.2],
+  [-24, 0.95, 47, 2.6], [-28.5, 1.25, 46, 2.6], [-33, 1.75, 46.5, 4.5],
 ];
 
-const CHECKPOINTS = [0, 3, 6, ...Array.from({ length: 19 }, (_, i) => (i + 1) * 10)];
+// Torre: zigue-zague até a base e uma volta em espiral em torno do pilar, até o topo dele.
+const TOWER_PADS = [
+  [-8, 0.24, 20.5, 2.8], [-6, 0.6, 25, 2.4], [-2, 0.9, 28.5, 1.8], [-5.5, 1.2, 33, 2.4],
+  [-4.5, 1.35, 37.5, 2], [-1, 1.5, 41.5, 1.8], [0.6, 1.95, 46, 2.4], [4.8, 2.4, 48.2, 1.8],
+  [9.5, 2.85, 47.6, 2.4], [12.6, 3.3, 43.9, 1.8], [12.6, 3.75, 39.1, 2.4], [9.5, 4.2, 35.4, 1.8],
+  [4.8, 4.65, 34.6, 2.4], [0.6, 5.1, 37, 1.8], [1.2, 5.55, 41.5, 2], [6, 6, 41.5, 4],
+];
 
+// Desfiladeiro: lajes estreitas, pilares no caminho, trave fina, salto longo e mirante.
+const CANYON_PADS = [
+  [21, 0.24, 20.5, 2.8], [21, 0.7, 25.8, 1.6], [24.5, 1.2, 29.5, 1.6], [21.5, 1.7, 33.5, 1.4],
+  [24, 2.2, 38, 2.2], [22, 2.2, 43.5, 2], [26.5, 2.6, 46, 1.4], [34.5, 2.6, 46, 2],
+  [38.5, 2.1, 43, 1.6], [42.5, 1.6, 39.5, 1.6], [45.5, 1.6, 42, 3.6], [45.5, 1.6, 34.8, 2.2],
+  [41, 2.2, 33, 1.8], [36.5, 2.9, 33.8, 1.6], [33, 3.6, 37.2, 1.6], [34, 4.3, 42, 1.8],
+  [37, 5, 38.5, 5],
+];
+
+const CHECKPOINTS = [0, 4, 8, 12];
+
+// Os ids parkour_east e parkour_west continuam para não perder medalhas.
 export const PRACTICE_COURSES = [
-  { id: 'parkour_east', name: 'Espiral do Estaleiro', color: 0x67e8f9, checkpoints: CHECKPOINTS, pads: EAST_PADS },
-  { id: 'parkour_west', name: 'Espiral no Céu', color: 0xfbbf24, checkpoints: CHECKPOINTS,
-    pads: EAST_PADS.map(([x, y, z, size]) => [-x, y, z, size]) },
+  { id: 'parkour_east', name: 'Percurso Fácil', color: 0x22d3ee, checkpoints: CHECKPOINTS, pads: HARBOR_PADS },
+  { id: 'parkour_west', name: 'Percurso Médio', color: 0xfbbf24, checkpoints: CHECKPOINTS, pads: TOWER_PADS },
+  { id: 'parkour_hard', name: 'Percurso Difícil', color: 0xc084fc, checkpoints: CHECKPOINTS, pads: CANYON_PADS },
 ];
 
 export const PRACTICE_ACHIEVEMENTS = {
-  parkour_east: { title: 'Espiral do Estaleiro', text: 'Chegou à bandeira leste sem a Minigun na mão.', hint: 'Parkour leste · sem Minigun na chegada', art: 'parkour', color: '#67e8f9' },
-  parkour_west: { title: 'Espiral no Céu', text: 'Conquistou o percurso oeste sem a Minigun na mão.', hint: 'Parkour oeste · sem Minigun na chegada', art: 'parkour', color: '#fbbf24' },
+  parkour_east: { title: 'Percurso Fácil', text: 'Concluiu o percurso fácil sem a Minigun na mão.', hint: 'Parkour fácil · sem Minigun na chegada', art: 'parkour', color: '#67e8f9' },
+  parkour_west: { title: 'Percurso Médio', text: 'Concluiu o percurso médio sem a Minigun na mão.', hint: 'Parkour médio · sem Minigun na chegada', art: 'parkour', color: '#fbbf24' },
+  parkour_hard: { title: 'Percurso Difícil', text: 'Concluiu o percurso difícil sem a Minigun na mão.', hint: 'Parkour difícil · sem Minigun na chegada', art: 'parkour', color: '#c084fc' },
   long_shot: { title: 'De Outra Cidade', text: 'Acertou um alvo a pelo menos 35 metros.', hint: 'Acerte um alvo a 35 m', art: 'shot', color: '#fca5a5' },
   moving_shot: { title: 'Mira no Movimento', text: 'Acertou um bot em movimento a pelo menos 20 metros.', hint: 'Acerte um bot móvel a 20 m', art: 'shot', color: '#a7f3d0' },
   prism_shot: { title: 'Geometria Aplicada', text: 'Acertou um alvo com a Prisma depois de dois ricochetes ou mais.', hint: 'Prisma · acerte após 2 ricochetes', art: 'prism', color: '#c4b5fd' },
@@ -35,9 +53,9 @@ export const PRACTICE_ACHIEVEMENTS = {
 const PROFILE_KEY = 'arena97_practice_achievements_v1';
 
 export function practiceCourseObstacles() {
-  return PRACTICE_COURSES.flatMap(({ pads }) => pads.map(([x, top, z, size], i) => {
-    const h = i === 0 ? top : 0.48 - i * 0.0016;
-    return { x, y: top - h / 2, z, w: size, d: size, h, mat: 'concrete' };
+  return PRACTICE_COURSES.flatMap(({ pads, color }) => pads.map(([x, top, z, size], i) => {
+    const h = i === 0 ? top : 0.4;
+    return { x, y: top - h / 2, z, w: size, d: size, h, mat: 'concrete', paint: color };
   }));
 }
 
@@ -105,7 +123,7 @@ export class PracticeChallenges {
 
   get courseHint() {
     if (this.blocked) return 'Troque da Minigun para outra arma na bandeira.';
-    if (!this.course) return 'Parkour: plataformas ciano à direita, douradas à esquerda.';
+    if (!this.course) return 'Parkour: pórtico azul da praça. Ciano fácil, dourado médio, roxo difícil.';
     return `${this.course.name} · ${this.checkpoints}/${this.course.pads.length} · checkpoint ${this.savedPad + 1}`;
   }
 

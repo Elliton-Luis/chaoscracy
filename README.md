@@ -49,7 +49,7 @@ As três salas, inclusive **FPS**, têm também o **Gun Game**, a **Caça ao Lí
 - **Caça ao Líder:** uma eliminação vale 1 ponto, e eliminar o líder vale 3. O líder é quem tem sozinho a maior pontuação. Todos os outros veem um marcador dourado sobre ele, mesmo através das paredes.
 - **Zona Móvel:** quem está sozinho na zona ganha 1 ponto por segundo. Com dois ou mais jogadores, ninguém pontua. Eliminações não dão ponto. A zona tem 3,5 m de raio e muda a cada 45 s. O próximo lugar aparece 10 s antes. Vence quem tem mais pontos no fim do tempo.
 
-O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulham e pulam. Os dois percursos de parkour têm curvas, saltos sobre o vazio e checkpoints verdes: se cair, você volta ao último checkpoint. Use **T** para configurar regras e ligar ou desligar a munição infinita sem recarga; use **M** para trocar de arma.
+O **Mapa de Teste** é um estande livre com quatro raias de tiro, alvos fixos de 10 a 40 m e quatro bots que patrulham e pulam. Os três percursos de parkour (fácil, médio e difícil) têm curvas, saltos sobre o vazio e checkpoints verdes: se cair, você volta ao último checkpoint. Use **T** para configurar regras e ligar ou desligar a munição infinita sem recarga; use **M** para trocar de arma.
 
 - **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.
 - **Furacão na Arena (Democracia):** o vento puxa jogadores, levanta quem chega perto do centro e desvia granadas, facas arremessadas e outros projéteis. O furacão acaba quando a próxima regra entra, inclusive no modo acumulativo.

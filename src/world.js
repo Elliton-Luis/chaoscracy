@@ -334,7 +334,7 @@ export class World {
     }
 
     for (const obs of obstacles) {
-      const mat = this.materials[obs.mat] || this.materials.crate;
+      const mat = this._obstacleMaterial(obs);
       const box = this._tileBoxUVs(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.w, obs.h, obs.d);
       const geo = this._bakeVertexLighting(box, obs.y, obs.h);
       const mesh = new THREE.Mesh(geo, mat);
@@ -437,6 +437,11 @@ export class World {
 
   updateWater(camera) {
     this.water?.update(camera);
+  }
+
+  _obstacleMaterial({ mat, paint }) {
+    if (paint === undefined) return this.materials[mat] || this.materials.crate;
+    return this.materials[`paint_${paint}`] ??= new THREE.MeshLambertMaterial({ color: paint, flatShading: true, vertexColors: true });
   }
 
   _addPracticeCourseMarkers() {

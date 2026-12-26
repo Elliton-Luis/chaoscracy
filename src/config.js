@@ -8,7 +8,7 @@ import { addTownPieces } from './town_map.js';
 import { createIceRinkMap } from './ice_map.js';
 import { HAIRSTYLES } from './hairstyles.js';
 import { ODD_WEAPONS } from './odd_weapons.js';
-import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
+import { createPracticeRange } from './practice_range.js';
 import { SKY_MAPS } from './sky_maps.js';
 import { addDockStructures } from './dock_map.js';
 import { addSnowStructures } from './snow_map.js';
@@ -2290,46 +2290,7 @@ export const MAPS = {
 
   ice_rink: createIceRinkMap(),
 
-  shooting_range: {
-    id: 'shooting_range',
-    name: 'Estande de Tiro (Teste)',
-    size: 44, // 44 x 44 m (permite testar sniper acima de 32 m)
-    wallHeight: 4.4,
-    wallThickness: 1,
-    skyColor: 0x8fb5d6,
-    fogColor: 0xa8c6df,
-    floorColor: 0xffffff,
-    wallColor: 0xffffff,
-    obstacles: [
-      // Paredes laterais de proteção do estande + caixas de teste de marcas de tiro
-      { x: -12, y: 1.5, z: 6, w: 2.4, h: 3.0, d: 2.4, mat: 'crate' },
-      { x: 12, y: 1.5, z: 6, w: 2.4, h: 3.0, d: 2.4, mat: 'crate' },
-      { x: -12, y: 1.2, z: -6, w: 3.0, h: 2.4, d: 2.0, mat: 'rust' },
-      { x: 12, y: 1.2, z: -6, w: 3.0, h: 2.4, d: 2.0, mat: 'rust' },
-      // Parede alvo dedicada ao lado para testar marcas de tiro (10s) e explosões
-      { x: -14, y: 1.8, z: 14, w: 1.2, h: 3.6, d: 6.0, mat: 'concrete' },
-      ...practiceCourseObstacles(),
-    ],
-    practiceCourses: PRACTICE_COURSES,
-    groundHoles: PRACTICE_VOID,
-    spawns: [
-      { x: 0, y: 0, z: 18, yaw: 0 },
-    ],
-    // 3 Dummies em distâncias diferentes (12m, 24m e 36m na outra ponta do mapa)
-    dummies: [
-      { id: 'dummy-12m', name: 'Dummy 12m', skinId: 'casual', weaponId: 'smg', x: -3.5, y: 0, z: 6, yaw: Math.PI },
-      { id: 'dummy-24m', name: 'Dummy 24m', skinId: 'urbano', weaponId: 'ak47', x: 0, y: 0, z: -6, yaw: Math.PI },
-      { id: 'dummy-36m', name: 'Dummy 36m (Longe)', skinId: 'casual', weaponId: 'sniper', x: 3.5, y: 0, z: -18, yaw: Math.PI },
-    ],
-    practiceBots: [
-      { id: 'bot-patrulha', name: 'Bot Patrulheiro', skinId: 'urbano', weaponId: 'smg', x: 2, y: 0, z: 10, yaw: 0,
-        speed: 0.62, jumpEvery: 4.2, route: [{ x: 8, z: 10 }, { x: -8, z: 10 }] },
-      { id: 'bot-salto', name: 'Bot Saltador', skinId: 'casual', weaponId: 'pistol9mm', x: 6, y: 0, z: -2, yaw: 0,
-        speed: 0.82, jumpEvery: 1.65, route: [{ x: -7, z: -2 }, { x: -7, z: -8 }, { x: 7, z: -8 }, { x: 7, z: -2 }] },
-      { id: 'bot-ziguezague', name: 'Bot Zigue-Zague', skinId: 'urbano', weaponId: 'ak47', x: -6, y: 0, z: -13, yaw: 0,
-        speed: 0.98, jumpEvery: 2.7, route: [{ x: -2, z: -17 }, { x: 3, z: -12 }, { x: 8, z: -18 }, { x: -6, z: -16 }] },
-    ],
-  },
+  shooting_range: createPracticeRange(),
 };
 
 export const PLAYABLE_MAP_IDS = ['arena_01', 'pyramid_ruins', 'pyramid_oasis', 'canyon_fortress', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', ...Object.keys(SKY_MAPS)];
