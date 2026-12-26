@@ -171,10 +171,8 @@ test('são três percursos de 12 a 20 saltos, com um bloco no mapa para cada laj
   const obstacles = practiceCourseObstacles();
   assert.equal(PRACTICE_COURSES.length, 3);
   let offset = 0;
-  for (const { id, pads, checkpoints } of PRACTICE_COURSES) {
+  for (const { id, pads } of PRACTICE_COURSES) {
     assert.ok(pads.length >= 13 && pads.length <= 21, `${id}: ${pads.length - 1} saltos`);
-    assert.ok(checkpoints.some((index) => index > 0), id);
-    assert.ok(checkpoints.every((index) => index < pads.length - 1), id);
     for (const [i, [x, top, z, size]] of pads.entries()) {
       const block = obstacles[offset + i];
       assert.deepEqual([block.x, block.z, block.w, block.d], [x, z, size, size], `${id} · laje ${i}`);
@@ -185,19 +183,18 @@ test('são três percursos de 12 a 20 saltos, com um bloco no mapa para cada laj
   assert.equal(obstacles.length, offset);
 });
 
-test('o vazio deixa o jogador cair e retomar do último checkpoint ativado', () => {
+test('o vazio deixa o jogador cair e retomar da última laje em que pousou', () => {
   const [hole] = PRACTICE_VOID;
   const player = { x: (hole.minX + hole.maxX) / 2, y: 0.05, z: (hole.minZ + hole.maxZ) / 2,
     yaw: 0, vx: 0, vy: -4, vz: 0, grounded: false };
   stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER, [], { groundHoles: MAPS.shooting_range.groundHoles });
   assert.ok(!player.grounded && player.y < 0);
   const progress = new PracticeChallenges();
-  const { pads, checkpoints } = PRACTICE_COURSES[0];
-  const saved = checkpoints[1];
-  for (const [x, y, z] of pads.slice(0, saved + 3)) progress.step({ x, y, z, grounded: true, alive: true }, 'knife');
+  const { pads } = PRACTICE_COURSES[0];
+  const saved = 5;
+  for (const [x, y, z] of pads.slice(0, saved + 1)) progress.step({ x, y, z, grounded: true, alive: true }, 'knife');
   const recovered = progress.retryFromCheckpoint();
   assert.deepEqual([recovered.x, recovered.y, recovered.z], pads[saved].slice(0, 3));
-  assert.equal(progress.checkpoints, saved + 1);
 });
 
 test('remover um efeito intermediário preserva os efeitos visíveis e suas cores', () => {
@@ -245,7 +242,7 @@ test('agrupar a geometria visual mantém alcance e normais dos raycasts nas malh
   assert.equal(visual.distance, before.distance);
 });
 
-test('a conquista de parkour exige todos os checkpoints e chegar com outra arma', () => {
+test('a conquista de parkour exige todas as lajes e chegar com outra arma', () => {
   const data = new Map();
   const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
   const challenge = new PracticeChallenges(storage);

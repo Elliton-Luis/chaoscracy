@@ -446,11 +446,10 @@ export class World {
 
   _addPracticeCourseMarkers() {
     if (!this.mapData.practiceCourses) return;
-    for (const { pads, color, checkpoints } of this.mapData.practiceCourses) {
+    for (const { pads, color } of this.mapData.practiceCourses) {
       const material = new THREE.MeshBasicMaterial({ color });
-      const checkpointMat = new THREE.MeshBasicMaterial({ color: 0x86efac });
-      const add = (geometry, x, y, z, mat = material) => {
-        const marker = new THREE.Mesh(geometry, mat);
+      const add = (geometry, x, y, z) => {
+        const marker = new THREE.Mesh(geometry, material);
         marker.position.set(x, y, z);
         this._freezeStatic(marker);
         this.group.add(marker);
@@ -458,7 +457,6 @@ export class World {
       pads.forEach(([x, y, z, size], i) => {
         const stripe = new THREE.BoxGeometry(size * 0.76, 0.025, i === 0 ? 0.45 : 0.16);
         add(stripe, x, y + 0.019, z + size * 0.34);
-        if (checkpoints.includes(i) && i !== 0) add(new THREE.BoxGeometry(size * 0.65, 0.035, 0.48), x, y + 0.028, z, checkpointMat);
       });
       const [x, y, z, size] = pads.at(-1);
       const edge = size * 0.38;

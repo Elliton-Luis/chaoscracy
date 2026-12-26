@@ -8,6 +8,7 @@ import { PracticeBot } from '../src/practice_bot.js';
 import { Weapon } from '../src/weapon.js';
 import { World } from '../src/world.js';
 import { walkGrid } from './map_sightlines.js';
+import { match, place, run } from './fake_party_game.js';
 
 const map = MAPS.shooting_range;
 const [spawn] = map.spawns;
@@ -110,23 +111,81 @@ test('T-40 Nunca: todos os saltos dos três percursos são possíveis com a fís
   }
 });
 
-test('T-40 comp. 5: antes de um ponto salvo, quem cai volta ao começo do percurso', () => {
+const assertBackAt = (progress, pads, index, message) => {
+  const back = progress.retryFromCheckpoint();
+  const [x, y, z] = pads[index];
+  const [nextX, , nextZ] = pads[index + 1];
+  assert.deepEqual([back.x, back.y, back.z], [x, y, z], message);
+  assert.ok(Math.abs(Math.cos(back.yaw - Math.atan2(x - nextX, z - nextZ)) - 1) < 1e-9, `${message}: direção`);
+};
+
+test('T-40 mud. 1 e 3: pousar numa laje já a salva, no centro e virada para a próxima', () => {
   for (const { id, pads } of PRACTICE_COURSES) {
     const progress = new PracticeChallenges();
-    visit(progress, pads.slice(0, 2));
-    const back = progress.retryFromCheckpoint();
-    assert.deepEqual([back.x, back.y, back.z], pads[0].slice(0, 3), id);
+    for (let i = 0; i < pads.length - 1; i++) {
+      visit(progress, [pads[i]]);
+      assertBackAt(progress, pads, i, `${id} laje ${i}`);
+    }
   }
 });
 
-test('T-40 comp. 5: depois de um ponto salvo, quem cai volta a esse ponto', () => {
-  for (const { id, pads, checkpoints } of PRACTICE_COURSES) {
-    const saved = checkpoints.find((index) => index > 0);
-    assert.ok(saved < pads.length - 1, id);
+test('T-40 mud. 4: voltar a uma laje anterior, ou à largada, não apaga o avanço', () => {
+  for (const { id, pads } of PRACTICE_COURSES) {
     const progress = new PracticeChallenges();
-    visit(progress, pads.slice(0, saved + 2));
-    const back = progress.retryFromCheckpoint();
-    assert.deepEqual([back.x, back.y, back.z], pads[saved].slice(0, 3), id);
+    visit(progress, pads.slice(0, 6));
+    visit(progress, [pads[2], pads[0]]);
+    assertBackAt(progress, pads, 5, id);
+    visit(progress, [pads[6]]);
+    assertBackAt(progress, pads, 6, id);
+  }
+});
+
+test('T-40 mud. 5: o texto da tela mostra a laje e o total, sem falar em checkpoint', () => {
+  for (const { id, name, pads } of PRACTICE_COURSES) {
+    const progress = new PracticeChallenges();
+    const hints = [progress.courseHint];
+    visit(progress, pads.slice(0, 6));
+    const total = `(${pads.length - 1}|${pads.length})`;
+    assert.ok(progress.courseHint.includes(name), id);
+    assert.match(progress.courseHint, new RegExp(`\\b[56]\\s*(/|de)\\s*${total}\\b`), id);
+    visit(progress, pads.slice(6, -1));
+    visit(progress, pads.slice(-1), 'minigun');
+    hints.push(progress.courseHint, PRACTICE_ACHIEVEMENTS[id].text, PRACTICE_ACHIEVEMENTS[id].hint);
+    assert.doesNotMatch(hints.join(' '), /checkpoint|verde/i, id);
+  }
+});
+
+test('T-40 mud. 2: o mapa de teste não tem marca verde', () => {
+  const green = [];
+  buildShootingRange().group.traverseVisible((object) => {
+    for (const material of [object.material].flat()) {
+      if (!material?.color) continue;
+      const { h, s } = material.color.getHSL({}, THREE.SRGBColorSpace);
+      if (h > 0.22 && h < 0.45 && s > 0.5) green.push(material.color.getHexString());
+    }
+  });
+  assert.deepEqual(green, []);
+});
+
+test('T-40 mud. 3: no jogo, quem cai volta parado à última laje, no centro e virado para a próxima', async (t) => {
+  const host = await match(t, { ids: ['a'] });
+  Object.assign(host.game, { _isTestMode: true, mapData: map, world: new World(host.game.scene, map) });
+  const player = host.game.players.get('a');
+  for (const { id, pads } of PRACTICE_COURSES) {
+    host.game.practiceChallenges = new PracticeChallenges();
+    for (const [x, y, z] of pads.slice(0, 4)) {
+      place(host, 'a', x, z, y);
+      player.grounded = true;
+      run(host, 100);
+    }
+    // Solto sobre o vazio, ao lado da laje 3 e ainda com velocidade.
+    Object.assign(player, { z: player.z + 6, vx: 3, grounded: false });
+    run(host, 2_500);
+    const [x, y, z] = pads[3];
+    const [nextX, , nextZ] = pads[4];
+    assert.ok(Math.hypot(player.x - x, player.y - y, player.z - z) < 1e-9, `${id}: ${[player.x, player.y, player.z]}`);
+    assert.deepEqual([player.vx, player.vy, player.vz], [0, 0, 0], id);
+    assert.ok(Math.abs(Math.cos(player.yaw - Math.atan2(x - nextX, z - nextZ)) - 1) < 1e-9, `${id}: direção`);
   }
 });
 
@@ -166,33 +225,34 @@ test('T-40 comp. 3 e 5: do nascimento dá para andar até cada raia e até as tr
   }
 });
 
-const walksTo = (from, [x, top, z, size]) => walkGrid(map)({ x: from.x, y: 0, z: from.z }).places.some((place) =>
-  Math.abs(place.x - x) <= size / 2 && Math.abs(place.z - z) <= size / 2 && Math.abs(place.y - top) < 0.05);
-
-test('T-40 comp. 5: cair por qualquer lado de qualquer laje nunca perde o percurso nem o ponto salvo', () => {
+test('T-40 comp. 5: a queda por qualquer lado de cada laje volta à última laje em que pousou', () => {
   const colliders = buildCollidersFromMap(map);
   const options = { arenaHalfSize: map.size / 2, groundHoles: map.groundHoles };
   const lost = [];
-  for (const { id, pads, checkpoints } of PRACTICE_COURSES) {
+  for (const { id, pads } of PRACTICE_COURSES) {
     // A laje 0 fica no chão firme (não há queda) e a última conclui o percurso.
     for (let i = 1; i < pads.length - 1; i++) {
-      const saved = Math.max(0, ...checkpoints.filter((index) => index <= i));
       for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
         for (const sprint of [false, true]) {
           const progress = new PracticeChallenges();
           visit(progress, pads.slice(0, i + 1));
           const [x, y, z] = pads[i];
           const player = { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true };
+          let reached = i;
           for (let tick = 0; tick < 240 && player.y > PLAYER.VOID_DEATH_Y; tick++) {
             stepPlayerPhysics(player, { moveX: 0, moveZ: 1, sprint }, colliders, 1 / 60, PLAYER, map.ramps, options);
             progress.step({ ...player, alive: true }, 'knife');
+            // Andar até a laje seguinte durante a queda é um pouso válido.
+            const next = pads[reached + 1];
+            if (next && player.grounded && Math.abs(player.y - next[1]) < 0.2 &&
+              Math.abs(player.x - next[0]) <= next[3] / 2 + 0.1 && Math.abs(player.z - next[2]) <= next[3] / 2 + 0.1) reached++;
           }
           const back = progress.retryFromCheckpoint();
-          const kept = progress.course?.id === id && back?.x === pads[saved][0] && back?.z === pads[saved][2];
+          const kept = progress.course?.id === id && back?.x === pads[reached]?.[0] && back?.z === pads[reached]?.[2];
           // Cair na laje final conclui o percurso, e isso não é perdê-lo.
-          // Só com a largada salva, cair no chão firme de onde se anda até ela é voltar ao começo.
-          const backToStart = saved === 0 && player.grounded && Math.abs(player.y) < 0.05 && walksTo(player, pads[0]);
-          if (!kept && !backToStart && !progress.unlocked.has(id)) lost.push(`${id} laje ${i} yaw ${yaw.toFixed(2)} sprint ${sprint}`);
+          // Regra 6: só da laje 1 se corre de volta à praça, o que abandona o percurso ao lado da largada.
+          const leftToPlaza = i === 1 && player.grounded && Math.abs(player.y) < 0.05 && !overVoid(player);
+          if (!kept && !leftToPlaza && !progress.unlocked.has(id)) lost.push(`${id} laje ${i} yaw ${yaw.toFixed(2)} sprint ${sprint}`);
         }
       }
     }
@@ -206,8 +266,10 @@ test('T-40 comp. 5: pular lajes não avança o percurso nem dá a medalha', () =
     visit(progress, pads.slice(0, 1));
     assert.ok(visit(progress, pads.slice(2)).every((earned) => earned === null), id);
     assert.equal(progress.unlocked.size, 0, id);
-    const back = progress.retryFromCheckpoint();
-    assert.deepEqual([back.x, back.y, back.z], pads[0].slice(0, 3), id);
+    assertBackAt(progress, pads, 0, id);
+    visit(progress, pads.slice(1, 4));
+    visit(progress, [pads[5]]);
+    assertBackAt(progress, pads, 3, id);
   }
 });
 

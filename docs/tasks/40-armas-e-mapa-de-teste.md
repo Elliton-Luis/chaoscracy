@@ -19,3 +19,12 @@ Pedidos do usuário, 2026-12-25: "reduza em 80% a velocidade de carga do railgun
 
 ## Onde
 Armas: `src/config.js` e `src/base_weapons.js`. Mapa: `src/practice_challenges.js`, `src/practice_range.js` (novo) e só o bloco `shooting_range` de `src/config.js`.
+
+## Mudança de 2026-12-26: toda laje é ponto salvo
+Pedido do usuário: "esses checkpoints do mapa de teste tão mt ruins, faça tocar no chão ser o checkpoint".
+1. Pousar numa laje do percurso, na ordem, já salva o ponto. Quem cai volta à última laje em que pousou.
+2. As marcas verdes de checkpoint saem, porque toda laje salva.
+3. A pessoa volta parada, no centro da laje e virada para a próxima.
+4. Laje pulada não conta: a medalha continua a exigir todas as lajes em ordem, e a queda volta à última laje válida. Voltar a uma laje anterior não apaga o avanço.
+5. O texto da tela mostra a laje atual e o total, sem número de checkpoint. Nenhum texto fala em checkpoint verde.
+6. Tocar o chão firme da praça continua a encerrar o percurso.

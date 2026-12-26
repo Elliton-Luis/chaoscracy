@@ -32,13 +32,12 @@ const CANYON_PADS = [
   [37, 5, 38.5, 5],
 ];
 
-const CHECKPOINTS = [0, 4, 8, 12];
 
 // Os ids parkour_east e parkour_west continuam para não perder medalhas.
 export const PRACTICE_COURSES = [
-  { id: 'parkour_east', name: 'Percurso Fácil', color: 0x22d3ee, checkpoints: CHECKPOINTS, pads: HARBOR_PADS },
-  { id: 'parkour_west', name: 'Percurso Médio', color: 0xfbbf24, checkpoints: CHECKPOINTS, pads: TOWER_PADS },
-  { id: 'parkour_hard', name: 'Percurso Difícil', color: 0xc084fc, checkpoints: CHECKPOINTS, pads: CANYON_PADS },
+  { id: 'parkour_east', name: 'Percurso Fácil', color: 0x22d3ee, pads: HARBOR_PADS },
+  { id: 'parkour_west', name: 'Percurso Médio', color: 0xfbbf24, pads: TOWER_PADS },
+  { id: 'parkour_hard', name: 'Percurso Difícil', color: 0xc084fc, pads: CANYON_PADS },
 ];
 
 export const PRACTICE_ACHIEVEMENTS = {
@@ -100,7 +99,8 @@ export class PracticeChallenges {
     const onPad = ([x, y, z, size]) => Math.abs(player.y - y) < 0.2 &&
       Math.abs(player.x - x) <= size / 2 + 0.1 && Math.abs(player.z - z) <= size / 2 + 0.1;
     const start = PRACTICE_COURSES.find(({ pads }) => onPad(pads[0]));
-    if (start) {
+    // Voltar à largada do mesmo percurso não apaga o avanço.
+    if (start && start !== this.course) {
       this.course = start;
       this.checkpoints = 1;
       this.savedPad = 0;
@@ -111,7 +111,7 @@ export class PracticeChallenges {
     if (!this.course || !onPad(this.course.pads[this.checkpoints])) return null;
     const finish = this.checkpoints === this.course.pads.length - 1;
     if (!finish) {
-      if (this.course.checkpoints.includes(this.checkpoints)) this.savedPad = this.checkpoints;
+      this.savedPad = this.checkpoints;
       this.checkpoints++;
       return null;
     }
@@ -124,7 +124,7 @@ export class PracticeChallenges {
   get courseHint() {
     if (this.blocked) return 'Troque da Minigun para outra arma na bandeira.';
     if (!this.course) return 'Parkour: pórtico azul da praça. Ciano fácil, dourado médio, roxo difícil.';
-    return `${this.course.name} · ${this.checkpoints}/${this.course.pads.length} · checkpoint ${this.savedPad + 1}`;
+    return `${this.course.name} · laje ${this.checkpoints}/${this.course.pads.length}`;
   }
 
   recordShot({ distance, movingBot, weaponId, bounces }) {
